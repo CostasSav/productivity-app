@@ -29,7 +29,7 @@ export function Plannings({ onOpen }: PlanningsProps) {
   const [error, setError] = useState<{ id: number; message: string } | null>(null);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 pt-20 pb-8 md:pt-8">
+    <div className="max-w-4xl mx-auto px-4 pt-2 pb-8 md:pt-8">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Project Planning</h1>
         <button
@@ -45,7 +45,9 @@ export function Plannings({ onOpen }: PlanningsProps) {
 
       {!isLoading && plannings.length === 0 && (
         <div className="text-center py-16">
-          <p className="text-4xl mb-4">🗓️</p>
+          <svg aria-hidden="true" className="w-12 h-12 mx-auto mb-4 text-gray-300 dark:text-zinc-600" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
           <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-2">No plannings yet</h2>
           <p className="text-sm text-gray-400 dark:text-gray-500 mb-6 max-w-xs mx-auto">
             Lay out a project week by week. Start from a section to import its tasks.

@@ -7,7 +7,7 @@ import { SectionPage } from './components/sections/SectionPage';
 import { PomodoroPanel } from './components/PomodoroPanel';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { WelcomeScreen } from './components/ui/WelcomeScreen';
-import { DottedSurface } from './components/ui/dotted-surface';
+import { DaySky } from './components/ui/DaySky';
 import { Today } from './pages/Today';
 import { Habits } from './pages/Habits';
 import { Gratitude } from './pages/Gratitude';
@@ -24,6 +24,7 @@ import { useDarkMode } from './context/DarkModeContext';
 import { useAuth } from './context/AuthContext';
 import { useMobile } from './hooks/useMobile';
 import { api } from './api';
+import { localDateStr } from './utils/habitStats';
 import type { Note, Task } from './types';
 
 const WELCOME_KEY = 'workspace_welcome_seen';
@@ -172,12 +173,12 @@ export default function App() {
   useEffect(() => {
     const hour = new Date().getHours();
     if (hour < 6 || hour >= 12) return;
-    const today = new Date().toISOString().split('T')[0];
+    const today = localDateStr();
     const dismissed = localStorage.getItem('sleepBannerDismissedDate');
     if (dismissed === today) return;
     const yest = new Date();
     yest.setDate(yest.getDate() - 1);
-    const yStr = yest.toISOString().split('T')[0];
+    const yStr = localDateStr(yest);
     api.sleep.getByDate(yStr).then(entry => {
       if (!entry) { setMissingSleepEntry(true); setSleepBannerVisible(true); }
     }).catch(() => {});
@@ -435,12 +436,18 @@ export default function App() {
       </aside>
 
       {/* Main */}
-      <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate">
+      {/* Phones: a 4.5rem band at the top holds the fixed menu button and the moon,
+          so no page title or banner ever sits under the button. */}
+      <main className="sky-scope flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative isolate pt-[4.5rem] md:pt-0">
+        <DaySky moonOnDesktop={view === 'today' || view === 'gratitude' || view === 'settings'} />
 
         {/* Morning sleep log reminder banner */}
         {sleepBannerVisible && (
           <div className="flex-shrink-0 flex items-center justify-between px-4 py-2.5 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800/40 z-10">
-            <span className="text-sm text-amber-800 dark:text-amber-200">🌙 Don't forget to log last night's sleep</span>
+            <span className="flex items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
+              <svg aria-hidden="true" className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
+              Don't forget to log last night's sleep
+            </span>
             <div className="flex items-center gap-3 flex-shrink-0 ml-4">
               <button
                 onClick={() => setView('sleep')}
@@ -450,11 +457,10 @@ export default function App() {
               </button>
               <button
                 onClick={() => {
-                  const today = new Date().toISOString().split('T')[0];
-                  localStorage.setItem('sleepBannerDismissedDate', today);
+                  localStorage.setItem('sleepBannerDismissedDate', localDateStr());
                   setSleepBannerVisible(false);
                 }}
-                className="text-lg leading-none text-amber-400 hover:text-amber-700 dark:hover:text-amber-200 cursor-pointer"
+                className="-my-2 -mr-2 min-w-[44px] min-h-[44px] flex items-center justify-center text-lg leading-none text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-200 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                 aria-label="Dismiss"
               >
                 ×
@@ -465,35 +471,34 @@ export default function App() {
 
         {/* View content */}
         <div className="flex-1 flex overflow-hidden relative">
-        {view === 'today' && <DottedSurface />}
         {view === 'today' && (
-          <div className="flex-1 overflow-y-auto animate-fade-in">
+          <div className="flex-1 overflow-y-auto page-scroll animate-fade-in">
             <Today onFocusTask={handleFocusTask} onNavigateGratitude={() => setView('gratitude')} onNavigateGrocery={() => setView('grocery')} onNavigateSleep={() => setView('sleep')} />
           </div>
         )}
         {view === 'tasks' && (
-          <div className="flex-1 overflow-y-auto p-8 animate-fade-in">
+          <div className="flex-1 overflow-y-auto page-scroll px-4 pb-8 pt-2 md:p-8 animate-fade-in">
             <TaskList sections={sections} onCreateSection={createSection} onFocusTask={handleFocusTask} />
           </div>
         )}
         {view === 'calendar' && (
-          <div className="flex-1 flex flex-col overflow-hidden md:overflow-y-auto md:p-8 animate-fade-in">
+          <div className="flex-1 flex flex-col overflow-hidden md:overflow-y-auto page-scroll md:p-8 animate-fade-in">
             <CalendarView tasks={tasks} sections={sections} onUpdateTask={updateTask} onCreateTask={createTask} onCreateSection={createSection}
               onOpenNote={id => { setSelectedNoteId(id); setView('notes'); }} />
           </div>
         )}
         {view === 'habits' && (
-          <div className="flex-1 overflow-y-auto animate-fade-in">
+          <div className="flex-1 overflow-y-auto page-scroll animate-fade-in">
             <Habits />
           </div>
         )}
         {view === 'gratitude' && (
-          <div className="flex-1 overflow-y-auto animate-fade-in flex flex-col">
+          <div className="flex-1 overflow-y-auto page-scroll animate-fade-in flex flex-col">
             <Gratitude />
           </div>
         )}
         {view === 'settings' && (
-          <div className="flex-1 overflow-y-auto animate-fade-in">
+          <div className="flex-1 overflow-y-auto page-scroll animate-fade-in">
             <Settings />
           </div>
         )}
@@ -507,8 +512,8 @@ export default function App() {
             <Sleep onEntrySaved={(date: string) => {
               const yest = new Date();
               yest.setDate(yest.getDate() - 1);
-              const yStr = yest.toISOString().split('T')[0];
-              const tStr = new Date().toISOString().split('T')[0];
+              const yStr = localDateStr(yest);
+              const tStr = localDateStr();
               if (date === yStr || date === tStr) {
                 setMissingSleepEntry(false);
                 setSleepBannerVisible(false);
@@ -522,7 +527,7 @@ export default function App() {
           </div>
         )}
         {view === 'plannings' && (
-          <div className="flex-1 overflow-y-auto animate-fade-in">
+          <div className="flex-1 overflow-y-auto page-scroll animate-fade-in">
             <Plannings onOpen={id => setView({ type: 'planning', id })} />
           </div>
         )}
@@ -578,7 +583,7 @@ export default function App() {
           </div>
         )}
         {typeof view === 'object' && view.type === 'section' && currentSection && (
-          <div className="flex-1 overflow-y-auto p-8 animate-fade-in">
+          <div className="flex-1 overflow-y-auto page-scroll px-4 pb-8 pt-2 md:p-8 animate-fade-in">
             <SectionPage
               key={currentSection.id} section={currentSection} sections={sections}
               onCreateSection={createSection} onEditSection={handleEditSection}

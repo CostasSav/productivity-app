@@ -1,6 +1,11 @@
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 
+// The lines are drawn once and never repainted. Their motion is a slow drift of
+// the whole SVG (CSS transform, see .paths-drift in index.css), which the GPU
+// moves without touching the main thread. The old per-path framer-motion loop
+// (pathLength/pathOffset on 72 paths) repainted every frame and was measured
+// to make scrolling stutter: 34 of 75 idle frames late at 4x CPU throttle.
 export function FloatingPaths({ position }: { position: number }) {
   const paths = Array.from({ length: 36 }, (_, i) => ({
     id: i,
@@ -11,26 +16,21 @@ export function FloatingPaths({ position }: { position: number }) {
 
   return (
     <div className="absolute inset-0 pointer-events-none">
-      <svg className="w-full h-full text-slate-950 dark:text-white" viewBox="0 0 696 316" fill="none">
-        <title>Background Paths</title>
+      <svg
+        className={`paths-drift ${position < 0 ? 'paths-drift-rev' : ''} w-full h-full text-slate-950 dark:text-white`}
+        viewBox="0 0 696 316"
+        fill="none"
+        aria-hidden="true"
+        focusable="false"
+      >
         {paths.map((path) => (
-          <motion.path
+          <path
             key={path.id}
             d={path.d}
             stroke="currentColor"
             strokeWidth={path.width}
             strokeOpacity={0.1 + path.id * 0.03}
-            initial={{ pathLength: 0.3, opacity: 0.6 }}
-            animate={{
-              pathLength: 1,
-              opacity: [0.3, 0.6, 0.3],
-              pathOffset: [0, 1, 0],
-            }}
-            transition={{
-              duration: 20 + Math.random() * 10,
-              repeat: Infinity,
-              ease: 'linear',
-            }}
+            opacity={0.45}
           />
         ))}
       </svg>

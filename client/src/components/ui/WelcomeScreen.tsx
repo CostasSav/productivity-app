@@ -36,6 +36,8 @@ export function WelcomeScreen({ onDismiss }: WelcomeScreenProps) {
     });
   }
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const ctaRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const progressRef = useRef(0);
   const dismissedRef = useRef(false);
@@ -83,6 +85,17 @@ export function WelcomeScreen({ onDismiss }: WelcomeScreenProps) {
   useLayoutEffect(() => {
     drawCanvas(0);
   }, [drawCanvas]);
+
+  // While the overlay is up, the app behind it must not take focus or be read
+  // out: make every sibling inert, and start keyboard focus on the button.
+  useEffect(() => {
+    const root = rootRef.current;
+    const siblings = Array.from(root?.parentElement?.children ?? [])
+      .filter((el): el is HTMLElement => el !== root && el instanceof HTMLElement && !el.inert);
+    siblings.forEach(el => { el.inert = true; });
+    ctaRef.current?.focus({ preventScroll: true });
+    return () => siblings.forEach(el => { el.inert = false; });
+  }, []);
 
   // ── Progress update ──────────────────────────────────────────────────────
   const updateProgress = useCallback((newP: number) => {
@@ -138,10 +151,17 @@ export function WelcomeScreen({ onDismiss }: WelcomeScreenProps) {
   const words = APP_NAME.split(' ');
 
   return (
-    <div className="safe-overlay fixed inset-0 z-50 overflow-hidden">
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="welcome-title"
+      className="safe-overlay fixed inset-0 z-50 overflow-hidden"
+    >
 
       {/* ── Canvas: pixel dissolve layer ─────────────────────────────── */}
       <canvas
+        aria-hidden="true"
         ref={canvasRef}
         width={vpW.current}
         height={vpH.current}
@@ -175,9 +195,13 @@ export function WelcomeScreen({ onDismiss }: WelcomeScreenProps) {
         </motion.div>
 
         {/* App name — letter by letter */}
-        <h1 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tight leading-none mb-6">
+        <h1
+          id="welcome-title"
+          aria-label={APP_NAME}
+          className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight leading-none mb-8 text-gray-900 dark:text-white"
+        >
           {words.map((word, wi) => (
-            <span key={wi} className="inline-block mr-4 last:mr-0">
+            <span key={wi} aria-hidden="true" className="inline-block mr-4 last:mr-0">
               {word.split('').map((letter, li) => (
                 <motion.span
                   key={li}
@@ -189,7 +213,7 @@ export function WelcomeScreen({ onDismiss }: WelcomeScreenProps) {
                     stiffness: 160,
                     damping: 22,
                   }}
-                  className="inline-block text-transparent bg-clip-text bg-gradient-to-br from-gray-900 to-gray-600 dark:from-white dark:to-white/70"
+                  className="inline-block"
                 >
                   {letter}
                 </motion.span>
@@ -198,18 +222,9 @@ export function WelcomeScreen({ onDismiss }: WelcomeScreenProps) {
           ))}
         </h1>
 
-        {/* Tagline */}
-        <motion.p
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.9, duration: 0.6 }}
-          className="text-lg text-gray-500 dark:text-gray-400 max-w-sm mb-6"
-        >
-          Tasks, notes, habits and focus — all in one place.
-        </motion.p>
-
         {/* CTA */}
         <motion.button
+          ref={ctaRef}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 1.1, duration: 0.6 }}
@@ -219,7 +234,7 @@ export function WelcomeScreen({ onDismiss }: WelcomeScreenProps) {
               onDismiss();
             }
           }}
-          className="px-8 py-3 rounded-full bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-semibold text-base shadow-lg shadow-teal-600/25 transition-colors cursor-pointer mb-6"
+          className="px-8 py-3 rounded-full bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-semibold text-base shadow-lg shadow-teal-600/25 transition-colors cursor-pointer mb-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#09090b]"
         >
           Let&rsquo;s get started
         </motion.button>
@@ -231,7 +246,7 @@ export function WelcomeScreen({ onDismiss }: WelcomeScreenProps) {
           transition={{ delay: 1.5, duration: 0.8 }}
           className="text-xs text-gray-400 dark:text-gray-600 flex items-center gap-1.5"
         >
-          <svg className="w-3.5 h-3.5 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+          <svg aria-hidden="true" className="w-3.5 h-3.5 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
           </svg>
           or scroll to break in

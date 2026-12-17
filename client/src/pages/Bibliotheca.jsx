@@ -158,8 +158,10 @@ function ReadingCard({ book, onClick }) {
 
   return (
     <div
+      role="button" tabIndex={0} aria-label={`Open ${book.title}`}
       onClick={() => onClick(book)}
-      className="flex gap-4 p-4 bg-white dark:bg-zinc-900/60 rounded-xl border border-gray-100 dark:border-white/[0.06] shadow-sm hover:shadow-md transition-shadow cursor-pointer group"
+      onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(book); } }}
+      className="flex gap-4 p-4 bg-white dark:bg-zinc-900/60 rounded-xl border border-gray-100 dark:border-white/[0.06] shadow-sm hover:shadow-md transition-shadow cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
     >
       <div className="w-16 h-24 rounded-lg overflow-hidden flex-shrink-0 shadow-sm">
         <CoverImage book={book} className="w-full h-full" />
@@ -204,8 +206,10 @@ function BookCard({ book, position, isDragging, isDragOver, onDragStart, onDragO
       onDragOver={draggable ? e => { e.preventDefault(); onDragOver(book.id); } : undefined}
       onDrop={draggable ? e => { e.preventDefault(); onDrop(book.id); } : undefined}
       onDragEnd={draggable ? onDragEnd : undefined}
+      role="button" tabIndex={0} aria-label={`Open ${book.title}`}
       onClick={() => onClick(book)}
-      className={`relative flex flex-col rounded-xl overflow-hidden border transition-all cursor-pointer group
+      onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onClick(book); } }}
+      className={`relative flex flex-col rounded-xl overflow-hidden border transition-[opacity,transform,box-shadow] cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500
         bg-white dark:bg-zinc-900/60
         ${isDragging ? 'opacity-30 scale-95' : 'opacity-100 scale-100'}
         ${isDragOver ? 'ring-2 ring-teal-400 dark:ring-teal-500 border-transparent' : 'border-gray-100 dark:border-white/[0.06]'}
@@ -847,7 +851,7 @@ function BookDetailView({ book, onBack, onOpenEdit, onBookChanged, initialTab = 
               <div className="space-y-4">
                 {quotes.map(quote => (
                   <div key={quote.id}
-                    className="relative p-4 pl-5 bg-white dark:bg-zinc-900/60 rounded-xl border border-gray-100 dark:border-white/[0.06] border-l-4 border-l-teal-400 dark:border-l-teal-500">
+                    className="relative p-4 pl-5 bg-white dark:bg-zinc-900/60 rounded-xl border border-teal-100 dark:border-teal-900/40">
                     <blockquote className="text-sm text-gray-700 dark:text-gray-200 leading-relaxed italic">
                       "{quote.text}"
                     </blockquote>

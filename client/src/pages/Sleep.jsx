@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useSleep } from '../hooks/useSleep';
+import { localDateStr } from '../utils/habitStats';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -45,7 +46,7 @@ function minutesToHHMM(totalMin) {
 }
 
 function todayStr() {
-  return new Date().toISOString().split('T')[0];
+  return localDateStr();
 }
 
 function lastNDays(n) {
@@ -54,7 +55,7 @@ function lastNDays(n) {
   for (let i = n - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
-    days.push(d.toISOString().split('T')[0]);
+    days.push(localDateStr(d));
   }
   return days;
 }
@@ -823,7 +824,7 @@ export function Sleep({ onEntrySaved }) {
     : 'text-red-500 dark:text-red-400';
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto w-full">
+    <div className="flex flex-col h-full overflow-y-auto page-scroll w-full">
       <div className="max-w-lg mx-auto w-full px-4 py-8 space-y-6">
 
         {/* Header */}

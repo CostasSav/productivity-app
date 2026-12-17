@@ -102,8 +102,9 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3">
+      {/* Phones: name and actions on the first row, the counts on their own row below */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 mb-4">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="w-5 h-5 rounded-full flex-shrink-0" style={{ backgroundColor: section.color }} />
           {editing ? (
             <div className="flex items-center gap-2">
@@ -120,12 +121,11 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
               <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700">Cancel</button>
             </div>
           ) : (
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{section.name}</h1>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white break-words min-w-0">{section.name}</h1>
           )}
         </div>
         {!editing && (
-          <div className="flex items-center gap-2">
-            <div className="flex gap-3 text-sm text-gray-500 dark:text-gray-400 mr-4">
+          <div className="order-last w-full sm:order-none sm:w-auto sm:ml-auto flex flex-wrap gap-x-3 text-sm text-gray-500 dark:text-gray-400">
               <span><strong className="text-gray-800 dark:text-gray-100">{activeTasks.length}</strong> active tasks</span>
               <span><strong className="text-gray-800 dark:text-gray-100">{sectionNotes.length}</strong> notes</span>
               {sectionHabits.length > 0 && (
@@ -136,8 +136,11 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
                   <strong className="text-gray-800 dark:text-gray-100">{sectionPlanningCount}</strong> planning{sectionPlanningCount === 1 ? '' : 's'}
                 </button>
               )}
-            </div>
-            <button onClick={() => setEditing(true)} className="p-1.5 text-gray-400 hover:text-teal-600 dark:text-gray-500 dark:hover:text-teal-400 rounded" title="Edit section">
+          </div>
+        )}
+        {!editing && (
+          <div className="flex items-center gap-1 -mr-2">
+            <button onClick={() => setEditing(true)} aria-label="Edit section" className="p-2.5 text-gray-500 hover:text-teal-600 dark:text-zinc-500 dark:hover:text-teal-400 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500" title="Edit section">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
             </button>
             {confirmDelete ? (
@@ -147,7 +150,7 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
                 <button onClick={() => setConfirmDelete(false)} className="px-2 py-1 text-xs border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700 dark:text-gray-300">Cancel</button>
               </div>
             ) : (
-              <button onClick={() => setConfirmDelete(true)} className="p-1.5 text-gray-400 hover:text-red-600 dark:text-gray-500 dark:hover:text-red-400 rounded" title="Delete section">
+              <button onClick={() => setConfirmDelete(true)} aria-label="Delete section" className="p-2.5 text-gray-500 hover:text-red-600 dark:text-zinc-500 dark:hover:text-red-400 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400" title="Delete section">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
               </button>
             )}
@@ -197,7 +200,6 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
           <div className="h-full overflow-y-auto py-2">
             {sectionHabits.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-16 text-gray-400 dark:text-gray-500">
-                <p className="text-3xl mb-3">ðŸ"¥</p>
                 <p className="text-sm font-medium text-gray-500 dark:text-gray-400">No habits in this section.</p>
                 <p className="text-xs mt-1">Assign habits to this section from the Habits page.</p>
               </div>
@@ -218,7 +220,7 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
 
                   const habitSubtitle = () => {
                     if (habit.frequency === 'weekly_count') {
-                      if (done) return <span className="text-green-600 dark:text-green-400 font-medium">&#10003; Logged &mdash; {weekCount}/{habit.targetCount} this week</span>;
+                      if (done) return <span className="text-green-600 dark:text-green-400 font-medium">&#10003; Logged · {weekCount}/{habit.targetCount} this week</span>;
                       return `${weekCount}/${habit.targetCount} this week`;
                     }
                     if (done) return <span className="text-green-600 dark:text-green-400 font-medium">&#10003; Done today</span>;
@@ -227,9 +229,8 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
                   };
 
                   return (
-                    <div key={habit.id} className="relative flex items-center gap-3 p-4 rounded border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-                      <div className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-lg" style={{ backgroundColor: habit.color }} />
-                      <span className="text-xl leading-none flex-shrink-0">{habit.icon}</span>
+                    <div key={habit.id} className="relative flex items-center gap-3 p-4 rounded border border-gray-200 bg-white dark:border-zinc-800/60 dark:bg-[#09090b]">
+                      <span aria-hidden="true" className="text-xl leading-none flex-shrink-0">{habit.icon}</span>
                       <div className="flex-1 min-w-0">
                         <p className={`font-medium leading-snug ${done ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-800 dark:text-gray-100'}`}>
                           {habit.name}
@@ -240,12 +241,14 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
                         <button
                           onClick={() => done ? unlogHabit(todayLog!.id) : logHabit(habit.id)}
                           title={done ? 'Mark incomplete' : 'Mark complete'}
-                          className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-150 active:scale-95 ${done ? 'text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-600'}`}
-                          style={done ? { backgroundColor: habit.color } : {}}
+                          aria-label={`Done today: ${habit.name}`}
+                          aria-pressed={done}
+                          className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-[background-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${done ? 'text-white shadow-sm' : 'text-gray-400 dark:text-gray-500 border-2'}`}
+                          style={done ? { backgroundColor: habit.color } : { borderColor: habit.color }}
                           onMouseEnter={e => { if (!done) (e.currentTarget as HTMLElement).style.backgroundColor = habit.color + '33'; }}
                           onMouseLeave={e => { if (!done) (e.currentTarget as HTMLElement).style.backgroundColor = ''; }}
                         >
-                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+                          <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                           </svg>
                         </button>

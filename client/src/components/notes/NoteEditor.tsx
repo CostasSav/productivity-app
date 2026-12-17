@@ -292,7 +292,7 @@ export function NoteEditor({ note, sections, onUpdate, onTasksAdded, onNoteUpdat
 
       <div className="flex-1 overflow-y-auto px-6 py-4">
         <textarea value={content} onChange={e => setContent(e.target.value)} onPaste={handlePaste}
-          className="w-full h-full min-h-64 text-sm text-gray-700 dark:text-gray-200 border-none outline-none resize-none font-mono leading-relaxed bg-transparent"
+          className="w-full h-full min-h-64 text-[15px] text-gray-700 dark:text-gray-200 border-none outline-none resize-none leading-7 bg-transparent"
           placeholder="Write your note here... (Markdown supported)" />
       </div>
 

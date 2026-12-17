@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, useId } from 'react';
 import { useTasksContext } from '../context/TasksContext';
 import { useSections } from '../hooks/useSections';
 import { usePomodoroSessions } from '../hooks/usePomodoroSessions';
@@ -10,15 +10,13 @@ import { PriorityBadge } from '../components/ui/Badge';
 import { SectionBadge } from '../components/sections/SectionBadge';
 import { Spinner } from '../components/ui/Spinner';
 import { FloatingPaths } from '../components/ui/background-paths';
-import ScrollExpandMedia from '../components/ui/scroll-expansion-hero';
 import { isDue, localDateStr, logToLocalDate, calcCurrentStreak, getMonday, getWeekLogCount, weeklyCountRemaining } from '../utils/habitStats';
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
-const PRIORITY_FALLBACK = { high: '#f87171', medium: '#fbbf24', low: '#4ade80' };
 
 function isOverdue(task) {
   if (!task.deadline || task.status === 'done') return false;
-  return task.deadline < new Date().toISOString().split('T')[0];
+  return task.deadline < localDateStr();
 }
 
 function formatDeadline(d) {
@@ -30,7 +28,7 @@ function formatDeadline(d) {
 function yesterdayStr() {
   const d = new Date();
   d.setDate(d.getDate() - 1);
-  return d.toISOString().split('T')[0];
+  return localDateStr(d);
 }
 
 function lastNDaysList(n) {
@@ -39,7 +37,7 @@ function lastNDaysList(n) {
   for (let i = n - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
-    days.push(d.toISOString().split('T')[0]);
+    days.push(localDateStr(d));
   }
   return days;
 }
@@ -74,39 +72,45 @@ function TodayTaskCard({ task, sections, onUpdate, onFocusTask, onToggleSubtask,
   const isDone = task.status === 'done';
   const doneCount = task.subtasks.filter(s => s.status === 'done').length;
   const totalCount = task.subtasks.length;
-  const stripColor = section?.color ?? PRIORITY_FALLBACK[task.priority];
-
+  // Done: the title is crossed off first, then the card leaves (delay matches the strike).
   const visibilityClass = fading
-    ? 'opacity-0 -translate-y-1 pointer-events-none'
+    ? 'opacity-0 -translate-y-1 pointer-events-none delay-300'
     : isDone
     ? 'opacity-50'
     : 'opacity-100';
 
   return (
-    <div className={`relative flex items-start gap-3 p-4 rounded border transition-all duration-700
-      ${overdue && !isDone ? 'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-900/20' : 'border-gray-200 bg-white dark:border-zinc-800/60 dark:bg-[#09090b]'}
+    <div className={`relative flex items-start gap-3 p-4 rounded border border-gray-200 bg-white dark:border-zinc-800/60 dark:bg-[#09090b] transition-[opacity,transform] duration-700
       ${visibilityClass}`}>
 
-      <div className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-lg" style={{ backgroundColor: stripColor }} />
-
-      <input
-        type="checkbox"
-        checked={isDone}
-        onChange={() => onUpdate(task.id, { status: isDone ? 'todo' : 'done' })}
-        className="mt-1 w-4 h-4 accent-teal-600 cursor-pointer flex-shrink-0"
-      />
+      {/* Padded label: a 44px hit area around the 18px box, without moving the layout */}
+      <label className="-m-3.5 p-3.5 flex-shrink-0 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={isDone}
+          onChange={() => onUpdate(task.id, { status: isDone ? 'todo' : 'done' })}
+          aria-label={`Done: ${task.title}`}
+          className="mt-0.5 block w-[18px] h-[18px] accent-teal-600 cursor-pointer"
+        />
+      </label>
 
       <div className="flex-1 min-w-0">
-        <p className={`font-medium leading-snug ${isDone ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-800 dark:text-gray-100'}`}>
-          {task.title}
+        <p className={`font-medium leading-snug transition-colors duration-300 ${isDone ? 'text-gray-400 dark:text-gray-500' : 'text-gray-800 dark:text-gray-100'}`}>
+          {/* A pen stroke drawn left to right, like crossing an item off a paper list */}
+          <span className={`strike-draw ${isDone ? 'is-struck' : ''}`}>{task.title}</span>
         </p>
 
         <div className="flex flex-wrap items-center gap-2 mt-1.5">
           <PriorityBadge priority={task.priority} />
           {section && <SectionBadge section={section} />}
           {task.deadline && (
-            <span className={`text-xs font-medium font-mono tabular-nums ${overdue && !isDone ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
-              {overdue && !isDone ? '⚠️ Overdue: ' : 'Due: '}{formatDeadline(task.deadline)}
+            <span className={`inline-flex items-center gap-1 text-xs font-medium tabular-nums ${overdue && !isDone ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+              {overdue && !isDone && (
+                <svg aria-hidden="true" className="w-3.5 h-3.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              )}
+              {overdue && !isDone ? 'Overdue since ' : 'Due '}{formatDeadline(task.deadline)}
             </span>
           )}
           {pomodoroCount > 0 && (
@@ -125,24 +129,25 @@ function TodayTaskCard({ task, sections, onUpdate, onFocusTask, onToggleSubtask,
             <div className="flex items-center gap-2 mb-1.5">
               <div className="flex-1 h-1.5 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-teal-400 rounded-full transition-all"
-                  style={{ width: `${(doneCount / totalCount) * 100}%` }}
+                  className="h-full w-full origin-left bg-teal-400 rounded-full transition-transform duration-300"
+                  style={{ transform: `scaleX(${doneCount / totalCount})` }}
                 />
               </div>
               <span className="text-xs text-gray-400 dark:text-gray-500 flex-shrink-0">{doneCount}/{totalCount}</span>
             </div>
             {task.subtasks.map(sub => (
-              <div key={sub.id} className="flex items-center gap-2">
+              // The whole row is the label: it names the checkbox and widens the target.
+              <label key={sub.id} className="flex items-center gap-2 min-h-[28px] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={sub.status === 'done'}
                   onChange={e => onToggleSubtask(task.id, sub.id, e.target.checked)}
-                  className="w-3.5 h-3.5 accent-teal-600 cursor-pointer flex-shrink-0"
+                  className="w-4 h-4 accent-teal-600 cursor-pointer flex-shrink-0"
                 />
                 <span className={`text-xs ${sub.status === 'done' ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-600 dark:text-gray-300'}`}>
                   {sub.title}
                 </span>
-              </div>
+              </label>
             ))}
           </div>
         )}
@@ -151,9 +156,10 @@ function TodayTaskCard({ task, sections, onUpdate, onFocusTask, onToggleSubtask,
       {!isDone && onFocusTask && (
         <button
           onClick={() => onFocusTask(task)}
-          className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] bg-teal-600 text-white text-xs rounded-full hover:bg-teal-700 font-medium flex-shrink-0 transition-colors shadow-sm"
+          aria-label={`Focus on ${task.title}`}
+          className="flex items-center gap-1.5 px-3 py-2.5 min-h-[44px] bg-teal-50 text-teal-800 hover:bg-teal-600 hover:text-white dark:bg-teal-400/10 dark:text-teal-300 dark:hover:bg-teal-500 dark:hover:text-white text-xs rounded-full font-medium flex-shrink-0 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#09090b]"
         >
-          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg aria-hidden="true" className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           Focus
@@ -166,7 +172,7 @@ function TodayTaskCard({ task, sections, onUpdate, onFocusTask, onToggleSubtask,
 function SectionHeader({ title, count }) {
   return (
     <div className="flex items-center gap-3 mb-3">
-      <h2 className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">{title}</h2>
+      <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">{title}</h2>
       {count > 0 && (
         <span className="text-xs bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400 px-2 py-0.5 rounded-full font-medium">{count}</span>
       )}
@@ -181,7 +187,7 @@ function TodayHabitRow({ habit, todayLog, streak, weekCount, onLog, onUnlog }) {
   const subtitle = () => {
     if (habit.frequency === 'weekly_count') {
       const remaining = (habit.targetCount ?? 1) - (weekCount ?? 0);
-      if (done) return <span className="text-green-600 dark:text-green-400 font-medium">&#10003; Logged &mdash; {weekCount}/{habit.targetCount} this week</span>;
+      if (done) return <span className="text-green-600 dark:text-green-400 font-medium">&#10003; Logged · {weekCount}/{habit.targetCount} this week</span>;
       return `${weekCount}/${habit.targetCount} this week – ${remaining} to go`;
     }
     if (done) return <span className="text-green-600 dark:text-green-400 font-medium">&#10003; Done today</span>;
@@ -191,8 +197,7 @@ function TodayHabitRow({ habit, todayLog, streak, weekCount, onLog, onUnlog }) {
 
   return (
     <div className="relative flex items-center gap-3 p-4 rounded border border-gray-200 bg-white dark:border-zinc-800/60 dark:bg-[#09090b]">
-      <div className="absolute left-0 top-0 bottom-0 w-1.5 rounded-l-lg" style={{ backgroundColor: habit.color }} />
-      <span className="text-xl leading-none flex-shrink-0">{habit.icon}</span>
+      <span aria-hidden="true" className="text-xl leading-none flex-shrink-0">{habit.icon}</span>
       <div className="flex-1 min-w-0">
         <p className={`font-medium leading-snug ${done ? 'line-through text-gray-400 dark:text-gray-500' : 'text-gray-800 dark:text-gray-100'}`}>
           {habit.name}
@@ -202,16 +207,19 @@ function TodayHabitRow({ habit, todayLog, streak, weekCount, onLog, onUnlog }) {
       <button
         onClick={() => done ? onUnlog(todayLog.id) : onLog(habit.id)}
         title={done ? 'Mark incomplete' : 'Mark complete'}
-        className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-150 active:scale-95 ${
+        aria-label={`Done today: ${habit.name}`}
+        aria-pressed={done}
+        className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 transition-[background-color,border-color,transform] duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#09090b] ${
           done
             ? 'text-white shadow-sm'
-            : 'bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-600 hover:border-transparent'
+            : 'text-gray-400 dark:text-gray-500 border-2'
         }`}
-        style={done ? { backgroundColor: habit.color } : {}}
+        // The habit's own colour rings the button, then fills it once done.
+        style={done ? { backgroundColor: habit.color } : { borderColor: habit.color }}
         onMouseEnter={e => { if (!done) e.currentTarget.style.backgroundColor = habit.color + '33'; }}
         onMouseLeave={e => { if (!done) e.currentTarget.style.backgroundColor = ''; }}
       >
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+        <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
         </svg>
       </button>
@@ -225,16 +233,22 @@ function SleepSparkline({ entries }) {
   const days = lastNDaysList(7);
   const byDate = {};
   entries.forEach(e => { byDate[e.date] = e; });
+  // Bar height carries the length of each night, so the colours are a second
+  // signal, not the only one. Screen readers get the nights as text.
+  const nights = days.map(date => byDate[date]?.durationMinutes ?? null);
+  const summary = 'Last 7 nights: ' + nights
+    .map(dur => (dur != null ? formatSleepDuration(dur) : 'not logged'))
+    .join(', ');
   return (
-    <div className="flex items-center gap-1" title="Last 7 nights">
-      {days.map(date => {
-        const e = byDate[date];
-        const dur = e?.durationMinutes ?? null;
+    <div className="flex items-end gap-1 h-5" role="img" aria-label={summary} title="Last 7 nights">
+      {nights.map((dur, i) => {
         const cls = dur == null ? 'bg-gray-200 dark:bg-zinc-700'
           : dur < 360 ? 'bg-red-400'
           : dur < 420 ? 'bg-amber-400'
           : 'bg-teal-400';
-        return <div key={date} className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${cls}`} title={dur != null ? formatSleepDuration(dur) : 'No entry'} />;
+        // 9h fills the bar; a missing night is a short grey stub.
+        const height = dur == null ? 3 : Math.max(4, Math.min(20, Math.round((dur / 540) * 20)));
+        return <div key={days[i]} className={`w-1.5 rounded-sm flex-shrink-0 ${cls}`} style={{ height }} title={dur != null ? formatSleepDuration(dur) : 'No entry'} />;
       })}
     </div>
   );
@@ -246,6 +260,7 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
   const [quality, setQuality] = useState(null);
   const [energy, setEnergy] = useState(null);
   const [saving, setSaving] = useState(false);
+  const fieldId = useId();
 
   const duration = calcSleepDuration(bedtime, wakeTime);
   const canSave = bedtime && wakeTime && quality != null;
@@ -273,7 +288,7 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
     : 'text-red-500 dark:text-red-400';
 
   const MoonIcon = () => (
-    <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
+    <svg aria-hidden="true" className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24">
       <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" />
     </svg>
   );
@@ -284,11 +299,11 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-gray-400 dark:text-zinc-500">
             <MoonIcon />
-            <span className="text-xs font-semibold uppercase tracking-wide">Last night</span>
+            <span className="text-sm font-medium text-gray-600 dark:text-zinc-300">Last night</span>
           </div>
           {onNavigateSleep && (
-            <button onClick={onNavigateSleep} className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline underline-offset-2 cursor-pointer flex-shrink-0">
-              View details →
+            <button onClick={onNavigateSleep} className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline underline-offset-2 cursor-pointer flex-shrink-0 min-h-[24px] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500">
+              Sleep details
             </button>
           )}
         </div>
@@ -335,8 +350,9 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
 
       <div className="flex gap-2">
         <div className="flex-1">
-          <label className="block text-xs text-gray-400 dark:text-zinc-500 mb-1">Bedtime</label>
+          <label htmlFor={`${fieldId}-bed`} className="block text-xs text-gray-400 dark:text-zinc-500 mb-1">Bedtime</label>
           <input
+            id={`${fieldId}-bed`}
             type="time"
             value={bedtime}
             onChange={e => setBedtime(e.target.value)}
@@ -344,8 +360,9 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
           />
         </div>
         <div className="flex-1">
-          <label className="block text-xs text-gray-400 dark:text-zinc-500 mb-1">Wake time</label>
+          <label htmlFor={`${fieldId}-wake`} className="block text-xs text-gray-400 dark:text-zinc-500 mb-1">Wake time</label>
           <input
+            id={`${fieldId}-wake`}
             type="time"
             value={wakeTime}
             onChange={e => setWakeTime(e.target.value)}
@@ -355,8 +372,8 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="text-xs text-gray-400 dark:text-zinc-500 w-14 flex-shrink-0">Quality</span>
-        <div className="flex gap-1">
+        <span id={`${fieldId}-quality`} className="text-xs text-gray-400 dark:text-zinc-500 w-14 flex-shrink-0">Quality</span>
+        <div className="flex gap-1" role="group" aria-labelledby={`${fieldId}-quality`}>
           {SLEEP_MOON.map((emoji, i) => {
             const val = i + 1;
             return (
@@ -364,7 +381,9 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
                 key={val}
                 onClick={() => setQuality(quality === val ? null : val)}
                 title={SLEEP_QUALITY_LABEL[i]}
-                className={`text-base leading-none px-1 py-0.5 rounded transition-all cursor-pointer ${
+                aria-label={SLEEP_QUALITY_LABEL[i]}
+                aria-pressed={quality === val}
+                className={`text-base leading-none w-8 h-8 flex items-center justify-center rounded transition-[background-color,transform] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                   quality === val ? 'bg-indigo-100 dark:bg-indigo-500/20 ring-1 ring-indigo-400 scale-110' : 'hover:bg-gray-100 dark:hover:bg-zinc-800'
                 }`}
               >
@@ -377,13 +396,15 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
       </div>
 
       <div className="flex items-center gap-2">
-        <span className="text-xs text-gray-400 dark:text-zinc-500 w-14 flex-shrink-0">Energy</span>
-        <div className="flex gap-1">
+        <span id={`${fieldId}-energy`} className="text-xs text-gray-400 dark:text-zinc-500 w-14 flex-shrink-0">Energy</span>
+        <div className="flex gap-1" role="group" aria-labelledby={`${fieldId}-energy`}>
           {[1, 2, 3, 4, 5].map(val => (
             <button
               key={val}
               onClick={() => setEnergy(energy === val ? null : val)}
-              className={`w-7 h-7 rounded text-xs font-semibold transition-all cursor-pointer ${
+              aria-label={`${val} of 5, ${SLEEP_ENERGY_LABEL[val - 1]}`}
+              aria-pressed={energy === val}
+              className={`w-8 h-8 rounded text-xs font-semibold transition-[background-color,transform] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${
                 energy === val
                   ? 'bg-indigo-500 text-white scale-110'
                   : 'bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400 hover:bg-gray-200 dark:hover:bg-zinc-700'
@@ -399,7 +420,7 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
       <button
         onClick={handleSave}
         disabled={!canSave || saving}
-        className={`w-full py-2 rounded text-sm font-medium transition-all ${
+        className={`w-full py-2.5 rounded text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#09090b] ${
           canSave && !saving
             ? 'bg-indigo-500 hover:bg-indigo-600 text-white cursor-pointer'
             : 'bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-zinc-600 cursor-not-allowed'
@@ -412,7 +433,7 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
 }
 
 export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onNavigateSleep }) {
-  const { tasks, loading, updateTask, toggleSubtask } = useTasksContext();
+  const { tasks, loading, error: tasksError, reload: reloadTasks, updateTask, toggleSubtask } = useTasksContext();
   const { sections } = useSections();
   const { totalByTaskId, todayByTaskId } = usePomodoroSessions();
   const { habits, logs: habitLogs, loading: habitsLoading, logHabit, unlogHabit } = useHabits();
@@ -515,9 +536,9 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
 
   const activeFocusCount = focusList.filter(t => t.status !== 'done').length;
   const activeSuggestedCount = suggested.filter(t => t.status !== 'done').length;
-  const gratitudePending = gratitudeEntry === null;
-  const isEmpty = focusList.length === 0 && suggested.length === 0 && habitsToday.length === 0
-    && !loading && !habitsLoading && gratitudeEntry !== undefined && !gratitudePending;
+  // A failed load must not read as a clear day, so the empty line needs a successful load.
+  const nothingDue = !loading && !habitsLoading && !tasksError
+    && focusList.length === 0 && suggested.length === 0 && habitsToday.length === 0;
 
   const handleGroceryQuickAdd = async (e) => {
     e.preventDefault();
@@ -556,58 +577,37 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
     fading: fadingIds.has(task.id),
   });
 
+  const sessionMessage = 'Session complete. Take a 5-min break.';
   const sessionToast = (
-    <div className={`fixed bottom-6 left-6 z-50 transition-all duration-500 ${showToast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
-      <div className="flex items-center gap-2.5 bg-gray-900 text-white px-4 py-3 rounded shadow-xl text-sm font-medium">
-        <svg className="w-4 h-4 text-red-400 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="12" cy="12" r="10" />
-          <path fill="white" d="M9 9h2v6H9zm4 0h2v6h-2z" />
-        </svg>
-        Session complete! Take a 5-min break.
+    <>
+      {/* Announced by screen readers; the visual toast below fades and is hidden from them */}
+      <p role="status" className="sr-only">{showToast ? sessionMessage : ''}</p>
+      <div aria-hidden="true" className={`fixed bottom-6 left-6 z-50 transition-[opacity,transform] duration-500 ${showToast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none'}`}>
+        <div className="flex items-center gap-2.5 bg-gray-900 text-white px-4 py-3 rounded shadow-xl text-sm font-medium">
+          <svg className="w-4 h-4 text-red-400 flex-shrink-0" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="12" cy="12" r="10" />
+            <path fill="white" d="M9 9h2v6H9zm4 0h2v6h-2z" />
+          </svg>
+          {sessionMessage}
+        </div>
       </div>
-    </div>
+    </>
   );
-
-  /* Full-screen scroll-expansion hero when today is clear */
-  if (isEmpty) {
-    return (
-      <>
-        <ScrollExpandMedia
-          mediaType="image"
-          mediaSrc="https://images.unsplash.com/photo-1484480974693-6ca0a78fb36b?w=1280&q=80"
-          bgImageSrc="https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1920&q=80"
-          title="All Clear"
-          date={formatHeadingDate()}
-          scrollToExpand="Scroll to expand"
-        >
-          <div className="max-w-xl mx-auto text-center space-y-5 py-8">
-            <p className="text-6xl">&#x1F33F;</p>
-            <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Nothing due today</h2>
-            <p className="text-gray-500 dark:text-gray-400 leading-relaxed text-lg">
-              Your slate is clean. Pin tasks from your task list to build a focus list, or enjoy the quiet.
-            </p>
-          </div>
-        </ScrollExpandMedia>
-        {sessionToast}
-      </>
-    );
-  }
-
-  /* Normal layout */
   return (
-    <div className="max-w-2xl mx-auto px-1 py-8 space-y-8">
+    <div className="max-w-2xl mx-auto px-4 md:px-1 pt-2 pb-8 md:py-8 space-y-8">
 
       {/* Animated hero header */}
       <div className="relative overflow-hidden rounded-2xl bg-white dark:bg-neutral-950 border border-gray-100 dark:border-gray-800">
-        <div className="absolute inset-0 pointer-events-none">
+        {/* The lines fade out under the text so the date and counts stay readable */}
+        <div className="header-paths absolute inset-0 pointer-events-none">
           <FloatingPaths position={1} />
           <FloatingPaths position={-1} />
         </div>
         <div className="relative z-10 flex items-start justify-between gap-4 px-6 py-8">
           <div>
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-gray-900 dark:text-white">{formatHeadingDate()}</h1>
+            <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-gray-900 dark:text-white">{formatHeadingDate()}</h1>
             {countParts.length > 0 && (
-              <p className="text-sm text-gray-400 dark:text-gray-500 mt-1">{countParts.join(' · ')}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{countParts.join(' · ')}</p>
             )}
           </div>
           {tasks.some(t => t.pinnedToday) && (
@@ -623,6 +623,29 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
       </div>
 
       {(loading || habitsLoading) && <div className="flex justify-center py-12"><Spinner /></div>}
+
+      {tasksError && !loading && (
+        <div role="alert" className="flex items-center justify-between gap-4 px-4 py-3 rounded border border-red-200 bg-red-50 dark:border-red-800/40 dark:bg-red-900/20">
+          <p className="text-sm text-red-700 dark:text-red-300">
+            Couldn't load your tasks, so this list may be incomplete.
+          </p>
+          <button
+            onClick={() => reloadTasks()}
+            className="flex-shrink-0 min-h-[36px] px-3 rounded text-sm font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {nothingDue && (
+        <section className="py-2">
+          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100">Nothing due today</h2>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            Pin tasks from your task list to build a focus list, or enjoy the quiet.
+          </p>
+        </section>
+      )}
 
       {!loading && !habitsLoading && (
         <>
@@ -702,7 +725,7 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                   </svg>
                   {clear ? (
-                    <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Grocery list is clear ✓</span>
+                    <span className="text-sm font-medium text-gray-500 dark:text-gray-400">Grocery list is clear</span>
                   ) : (
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
                       {uncheckedCount} item{uncheckedCount !== 1 ? 's' : ''} to buy
@@ -712,9 +735,9 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
                 {onNavigateGrocery && (
                   <button
                     onClick={onNavigateGrocery}
-                    className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline underline-offset-2 transition-colors cursor-pointer flex-shrink-0"
+                    className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:underline underline-offset-2 transition-colors cursor-pointer flex-shrink-0 min-h-[24px] rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                   >
-                    Go to list →
+                    Grocery list
                   </button>
                 )}
               </div>
@@ -723,6 +746,7 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
                   value={groceryQuickAdd}
                   onChange={e => setGroceryQuickAdd(e.target.value)}
                   placeholder="Quick add item..."
+                  aria-label="Add a grocery item"
                   className="flex-1 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg px-3 py-1.5 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
                 <button
@@ -749,7 +773,7 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
               <span className="text-sm font-medium text-teal-700 dark:text-teal-400">Gratitude done</span>
               {gratitudeEntry.streak > 0 && (
                 <span className="text-xs text-teal-600 dark:text-teal-500">
-                  · {gratitudeEntry.streak} day streak 🔥
+                  · {gratitudeEntry.streak} day streak
                 </span>
               )}
             </div>
@@ -760,10 +784,7 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
                 : 'border-gray-200 bg-white dark:border-zinc-800/60 dark:bg-[#09090b]'
             }`}>
               <div className="flex items-center gap-2.5">
-                {isAfterReminderTime && (
-                  <div className="w-2 h-2 rounded-full bg-teal-400 animate-pulse flex-shrink-0" />
-                )}
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Evening gratitude 🌿</span>
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-200">Evening gratitude</span>
                 <span className="text-xs text-gray-400 dark:text-zinc-500">2 min</span>
               </div>
               {onNavigateGratitude && (

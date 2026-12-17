@@ -141,11 +141,13 @@ function Spinner() {
 function PastEntryRow({ entry, expanded, onToggle }) {
   return (
     <div
-      className="border border-gray-100 dark:border-zinc-800/60 rounded-lg overflow-hidden cursor-pointer hover:border-gray-200 dark:hover:border-zinc-700 transition-colors"
+      role="button" tabIndex={0} aria-expanded={expanded}
+      className="border border-gray-100 dark:border-zinc-800/60 rounded-lg overflow-hidden cursor-pointer hover:border-gray-200 dark:hover:border-zinc-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
       onClick={onToggle}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
     >
       <div className="flex items-center gap-3 px-4 py-3">
-        <span className="text-xs text-gray-400 dark:text-zinc-500 whitespace-nowrap font-mono flex-shrink-0">
+        <span className="text-xs text-gray-500 dark:text-zinc-400 whitespace-nowrap tabular-nums flex-shrink-0">
           {fmtDate(entry.date)}
         </span>
         {!expanded && (

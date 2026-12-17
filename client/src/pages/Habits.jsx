@@ -361,7 +361,7 @@ function HabitCard({
       onDrop={(e) => { e.preventDefault(); onDrop(habit.id); }}
       onDragEnd={() => { onDragEnd(); setTimeout(() => { wasDragging.current = false; }, 50); }}
       onClick={() => { if (!wasDragging.current) setExpanded(e => !e); }}
-      className={`bg-white dark:bg-[#09090b] rounded border flex flex-col gap-4 p-5 cursor-pointer select-none transition-all duration-200
+      className={`bg-white dark:bg-[#09090b] rounded border flex flex-col gap-4 p-5 cursor-pointer select-none transition-[opacity,transform,box-shadow] duration-200
         ${isDragging ? 'opacity-40 scale-95' : ''}
         ${isDragOver ? 'ring-2 ring-teal-400 border-teal-300' : 'border-gray-200 dark:border-zinc-800/60 hover:shadow-md'}
       `}
@@ -376,10 +376,10 @@ function HabitCard({
           </svg>
         </div>
 
-        <span className="text-2xl leading-none mt-0.5 flex-shrink-0">{habit.icon}</span>
+        <span aria-hidden="true" className="text-2xl leading-none mt-0.5 flex-shrink-0">{habit.icon}</span>
 
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-gray-900 dark:text-gray-100 leading-snug truncate">{habit.name}</h3>
+          <h3 className="font-semibold text-gray-900 dark:text-gray-100 leading-snug break-words">{habit.name}</h3>
           {habit.frequency === 'weekly_count' ? (
             <p className="text-xs font-medium mt-0.5">
               {streak > 0
@@ -399,7 +399,8 @@ function HabitCard({
         <button
           onClick={e => { e.stopPropagation(); onEdit(habit); }}
           title="Edit habit"
-          className="flex-shrink-0 p-2.5 rounded text-gray-300 hover:text-gray-500 dark:text-gray-600 dark:hover:text-gray-400 transition-colors active:scale-95"
+          aria-label={`Edit ${habit.name}`}
+          className="flex-shrink-0 -mt-1.5 p-2.5 rounded text-gray-500 hover:text-gray-700 dark:text-zinc-500 dark:hover:text-zinc-300 transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -415,7 +416,7 @@ function HabitCard({
       </div>
 
       {/* Last 7 days — dots are clickable to log/unlog any past day */}
-      <div className="flex justify-between px-1" onClick={e => e.stopPropagation()}>
+      <div className="flex justify-between" onClick={e => e.stopPropagation()}>
         {last7.map(({ dateStr, dow }) => {
           const completed = logsByDate.has(dateStr);
           const due = isDue(habit, dow);
@@ -442,17 +443,24 @@ function HabitCard({
           };
 
           return (
-            <div key={dateStr} className="flex flex-col items-center gap-1">
+            <div key={dateStr} className="flex flex-1 min-w-0 flex-col items-center">
+              {/* 44px tall tap target around the 24px day circle; it narrows to fit small cards */}
               <button
                 type="button"
                 onClick={handleDotClick}
                 disabled={!canInteract}
                 title={canInteract ? (completed ? 'Click to unlog' : 'Log for this day') : undefined}
-                className={`w-6 h-6 rounded-full transition-all ${circleClass} ${canInteract ? 'cursor-pointer hover:opacity-75 hover:scale-110' : 'cursor-default'}`}
-                style={circleStyle}
-                onMouseEnter={e => { if (canInteract && !completed) e.currentTarget.style.backgroundColor = habit.color + '55'; }}
-                onMouseLeave={e => { if (canInteract && !completed) e.currentTarget.style.backgroundColor = circleStyle.backgroundColor ?? ''; }}
-              />
+                aria-label={`${habit.name}, ${dateStr}: ${completed ? 'done' : 'not done'}`}
+                aria-pressed={completed}
+                className={`group/dot w-full max-w-[44px] h-11 -my-2.5 flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${canInteract ? 'cursor-pointer' : 'cursor-default'}`}
+                onMouseEnter={e => { if (canInteract && !completed) e.currentTarget.firstChild.style.backgroundColor = habit.color + '55'; }}
+                onMouseLeave={e => { if (canInteract && !completed) e.currentTarget.firstChild.style.backgroundColor = circleStyle.backgroundColor ?? ''; }}
+              >
+                <span
+                  className={`block w-6 h-6 rounded-full transition-[background-color,transform,opacity] duration-150 ${circleClass} ${canInteract ? 'group-hover/dot:scale-110' : ''}`}
+                  style={circleStyle}
+                />
+              </button>
               <span className={`text-xs ${isToday ? 'font-semibold text-gray-700 dark:text-gray-200' : 'text-gray-400 dark:text-gray-500'}`}>
                 {DAY_LABELS[dow]}
               </span>
@@ -478,15 +486,18 @@ function HabitCard({
           <button
             onClick={handleCheck}
             title={todayLog ? 'Mark incomplete' : 'Mark complete'}
-            className={`w-[52px] h-[52px] rounded-full flex items-center justify-center transition-colors duration-150
+            aria-label={`Done today: ${habit.name}`}
+            aria-pressed={!!todayLog}
+            className={`w-[52px] h-[52px] rounded-full flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#09090b]
               ${celebrating ? 'animate-habit-pop' : ''}
-              ${todayLog ? 'text-white shadow-md' : 'bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-600'}
+              ${todayLog ? 'text-white shadow-md' : 'text-gray-400 dark:text-gray-500 border-2'}
             `}
-            style={todayLog ? { backgroundColor: habit.color } : {}}
+            // Same language as Today: the habit's colour rings the button, then fills it.
+            style={todayLog ? { backgroundColor: habit.color } : { borderColor: habit.color }}
             onMouseEnter={e => { if (!todayLog) e.currentTarget.style.backgroundColor = habit.color + '22'; }}
             onMouseLeave={e => { if (!todayLog) e.currentTarget.style.backgroundColor = ''; }}
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
+            <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
             </svg>
           </button>
@@ -632,8 +643,9 @@ export function Habits() {
         <HabitsEmptyState onCreate={() => setFormTarget(undefined)} />
       )}
 
+      {/* Two columns at most: inside the 4xl page a third column leaves names ~60px wide */}
       {!loading && habits.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {habits.map(habit => (
             <HabitCard
               key={habit.id}

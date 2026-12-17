@@ -528,7 +528,8 @@ const AddForm = forwardRef(function AddForm({ onSubmit, loading, placeholder = '
         value={name}
         onChange={e => setName(e.target.value)}
         placeholder={placeholder}
-        className="flex-1 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-teal-500"
+        aria-label="Item name"
+        className="flex-1 min-w-0 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg px-3 py-2 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-teal-500"
       />
       <input
         type="number"
@@ -536,18 +537,20 @@ const AddForm = forwardRef(function AddForm({ onSubmit, loading, placeholder = '
         onChange={e => setQty(e.target.value)}
         min="0.1"
         step="0.1"
-        className="w-14 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg px-2 py-2 text-sm text-gray-800 dark:text-gray-100 text-center focus:outline-none focus:ring-2 focus:ring-teal-500"
+        aria-label="Quantity"
+        className="w-12 flex-shrink-0 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg px-2 py-2 text-sm text-gray-800 dark:text-gray-100 text-center focus:outline-none focus:ring-2 focus:ring-teal-500"
       />
       <input
         value={unit}
         onChange={e => setUnit(e.target.value)}
         placeholder="unit"
-        className="w-14 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg px-2 py-2 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-teal-500"
+        aria-label="Unit"
+        className="w-12 flex-shrink-0 bg-gray-50 dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-lg px-2 py-2 text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-zinc-600 focus:outline-none focus:ring-2 focus:ring-teal-500"
       />
       <button
         type="submit"
         disabled={!name.trim() || loading}
-        className="px-3 py-2 bg-teal-600 hover:bg-teal-500 disabled:opacity-30 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+        className="flex-shrink-0 px-3 py-2 bg-teal-600 hover:bg-teal-500 disabled:opacity-30 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap"
       >
         {loading ? '...' : submitLabel}
       </button>

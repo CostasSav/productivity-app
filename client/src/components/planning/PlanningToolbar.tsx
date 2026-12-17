@@ -58,7 +58,7 @@ export function PlanningToolbar({ planning, tasksById, section, owners, ownerFil
   };
 
   return (
-    <div className="flex-shrink-0 px-4 md:px-6 pt-16 md:pt-4 pb-3 border-b border-gray-200 dark:border-zinc-800/60 bg-white dark:bg-[#09090b]">
+    <div className="flex-shrink-0 px-4 md:px-6 pt-3 md:pt-4 pb-3 border-b border-gray-200 dark:border-zinc-800/60 bg-white dark:bg-[#09090b]">
       <div className="flex items-center gap-2 min-w-0">
         <button onClick={onBack} aria-label="All plannings" title="All plannings"
           className="p-1 -ml-1 rounded text-gray-400 hover:text-teal-600 dark:hover:text-teal-400 cursor-pointer flex-shrink-0">

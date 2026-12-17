@@ -112,8 +112,17 @@ button, a, [role="button"], input, select, textarea, label {
   }
 }
 
-/* ── Reduced-motion: disable all custom animations ──────────────────────────── */
+/* ── Reduced-motion: stop every CSS animation and transition, present and future.
+   The loading spinner keeps turning: it is the only signal that work is in progress. */
 @media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
   .animate-habit-pop,
   .confetti-particle,
   .animate-fade-in,
@@ -124,6 +133,54 @@ button, a, [role="button"], input, select, textarea, label {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* ── Day sky: scroll toward the next time of day ─────────────────────────────────
+   The page's scroller (.page-scroll) names a scroll timeline; .sky-scope lifts
+   that name up to the sky, which is a sibling of the scroller, not inside it.
+   Only opacity and transform change, so the browser composites it without
+   repainting. Still sky (the defaults below) when the browser lacks scroll-driven
+   animations, when the page does not scroll, or when reduced motion is on. */
+.sky-next,
+.sky-moon-in { opacity: 0; }
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .sky-scope   { timeline-scope: --page-scroll; }
+    .page-scroll { scroll-timeline: --page-scroll block; }
+
+    .sky-now, .sky-next, .sky-moon-rise, .sky-moon-set, .sky-moon-in {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --page-scroll;
+      /* No will-change: measured in Chrome (4x CPU throttle) with and without it,
+         no difference, and it would hold three full-screen GPU layers. */
+    }
+    .sky-now       { animation-name: sky-now; }
+    .sky-next      { animation-name: sky-next; }
+    .sky-moon-rise { animation-name: sky-moon-rise; }
+    .sky-moon-set  { animation-name: sky-moon-set; }
+    .sky-moon-in   { animation-name: sky-moon-in; }
+  }
+}
+
+@keyframes sky-now       { to   { opacity: 0.35; transform: translateY(-10%); } }
+@keyframes sky-next      { from { opacity: 0; transform: translateY(8%); } to { opacity: 1; transform: translateY(0); } }
+@keyframes sky-moon-rise { to   { transform: translateY(-24px); } }
+@keyframes sky-moon-set  { to   { opacity: 0; transform: translateY(-40px); } }
+@keyframes sky-moon-in   { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ── Header lines (FloatingPaths): a slow GPU-only drift of the whole drawing ──
+   Painted once; only the transform changes, so it costs no main-thread work.
+   Still under reduced motion. */
+.paths-drift { will-change: transform; }
+@media (prefers-reduced-motion: no-preference) {
+  .paths-drift     { animation: paths-drift 18s ease-in-out infinite alternate; }
+  .paths-drift-rev { animation-direction: alternate-reverse; }
+}
+@keyframes paths-drift {
+  from { transform: translate3d(-4%, -3%, 0) scale(1.06); }
+  to   { transform: translate3d(4%, 3%, 0) scale(1.06); }
 }
 
 /* ── Habit completion animations ─────────────────────────────────────────────── */
@@ -193,3 +250,30 @@ button, a, [role="button"], input, select, textarea, label {
 .animate-task-done {
   animation: task-done 280ms ease-out both;
 }
+
+/* Today header: the drifting lines fade out under the date and counts, so
+   the text never sits on top of them. Wide screens keep more of the lines. */
+.header-paths {
+  -webkit-mask-image: linear-gradient(to right, transparent 25%, #000 90%);
+          mask-image: linear-gradient(to right, transparent 25%, #000 90%);
+}
+@media (min-width: 640px) {
+  .header-paths {
+    -webkit-mask-image: linear-gradient(to right, transparent 30%, #000 70%);
+            mask-image: linear-gradient(to right, transparent 30%, #000 70%);
+  }
+}
+
+/* Done task: a pen stroke drawn left to right across the title. The line is a
+   background so it can grow; box-decoration-break repeats it on every
+   wrapped line. Reduced motion: the global rule makes it appear at once. */
+.strike-draw {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 55%;
+  background-size: 0% 1.5px;
+  -webkit-box-decoration-break: clone;
+          box-decoration-break: clone;
+  transition: background-size 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.strike-draw.is-struck { background-size: 100% 1.5px; }
