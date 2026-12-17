@@ -5,6 +5,7 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import * as g from '../src/db/goals';
+import * as r from '../src/db/goalReviews';
 
 const AT = '2026-12-17T10:00:00.000Z';
 const LATER = '2026-12-18T09:00:00.000Z';
@@ -257,7 +258,7 @@ test('quiet flags: 14 days amber, 30 red, counted from activity or from when the
   g.updateGoal(data, 1, { status: 'active' }, '2026-12-20T10:00:00.000Z');
   assert.equal(g.goalActivity(data, '2026-12-21', dayOf)[0].daysQuiet, 1);
   // Custom thresholds.
-  data.goalSettings = { quietDays: 3, neglectedDays: 5 };
+  data.goalSettings = { quietDays: 3, neglectedDays: 5, reviewDay: 0 };
   assert.equal(g.goalActivity(data, '2026-12-24', dayOf)[0].attention, 'quiet');
   assert.equal(g.goalActivity(data, '2026-12-25', dayOf)[0].attention, 'neglected');
 });
@@ -265,12 +266,12 @@ test('quiet flags: 14 days amber, 30 red, counted from activity or from when the
 test('settings: whole days, neglected after quiet', () => {
   const data: { goalSettings?: g.GoalSettings } = {};
   g.backfillGoalSettings(data);
-  assert.deepEqual(data.goalSettings, { quietDays: 14, neglectedDays: 30 });
-  assert.deepEqual(g.updateGoalSettings(data, { quietDays: 7 }), { quietDays: 7, neglectedDays: 30 });
+  assert.deepEqual(data.goalSettings, { quietDays: 14, neglectedDays: 30, reviewDay: 0 });
+  assert.deepEqual(g.updateGoalSettings(data, { quietDays: 7 }), { quietDays: 7, neglectedDays: 30, reviewDay: 0 });
   fails(() => g.updateGoalSettings(data, { neglectedDays: 7 }), 400);
   fails(() => g.updateGoalSettings(data, { quietDays: 0 }), 400);
   fails(() => g.updateGoalSettings(data, { quietDays: 2.5 }), 400);
-  assert.deepEqual(data.goalSettings, { quietDays: 7, neglectedDays: 30 });
+  assert.deepEqual(data.goalSettings, { quietDays: 7, neglectedDays: 30, reviewDay: 0 });
 });
 
 test('activity through the real database: completion and habit log land in this week', t => databaseCase(t, `
@@ -281,6 +282,123 @@ test('activity through the real database: completion and habit log land in this 
   const entry=result.goals.find(x=>x.goalId===goal.id);
   assert.deepEqual(entry.counts,{tasks:1,habits:1,milestones:0});
   assert.equal(entry.lastActivityDay,result.today); assert.equal(entry.attention,'ok');
-  assert.deepEqual(result.settings,{quietDays:14,neglectedDays:30});
-  assert.deepEqual(db.updateGoalSettings({quietDays:10}),{quietDays:10,neglectedDays:30});
+  assert.deepEqual(result.settings,{quietDays:14,neglectedDays:30,reviewDay:0});
+  assert.deepEqual(db.updateGoalSettings({quietDays:10}),{quietDays:10,neglectedDays:30,reviewDay:0});
+  assert.equal(db.updateGoalSettings({reviewDay:5}).reviewDay,5);
+  assert.throws(()=>db.updateGoalSettings({reviewDay:7}),e=>e instanceof GoalError&&e.status===400);
+`));
+
+// ── Weekly review (Phase 3) ──────────────────────────────────────────────────
+// 2026-12-17 is a Thursday.
+
+function reviewFixture(): r.ReviewData {
+  // Goal 1 (Robotics, linked to section 1 and habit 1) comes from activityFixture.
+  const data: r.ReviewData = { ...activityFixture(), goalReviews: [], _goalReviewSeq: 0 };
+  g.createGoal(data, { title: 'Half-marathon', targetDate: '2026-12-01' }, '2026-01-05T10:00:00.000Z');
+  g.createGoal(data, { title: 'Spanish', status: 'paused' }, '2026-01-05T10:00:00.000Z');
+  g.backfillGoalSettings(data);
+  return data;
+}
+const noTask = () => { throw new Error('no task expected'); };
+
+test('review due day: the latest review weekday on or before today', () => {
+  assert.equal(r.reviewDueDay('2026-12-17', 0), '2026-12-13');
+  assert.equal(r.reviewDueDay('2026-12-20', 0), '2026-12-20');
+  assert.equal(r.reviewDueDay('2026-12-17', 4), '2026-12-17');
+  assert.equal(r.reviewDueDay('2026-12-17', 5), '2026-12-11');
+  assert.equal(r.reviewDueDay('2027-01-02', 0), '2026-12-27');
+});
+
+test('review state: due with active goals, last 7 days of activity, overdue targets', () => {
+  const data = reviewFixture();
+  data.tasks.push(
+    { id: 1, status: 'done', updated_at: AT, goal_id: 1, completed_at: '2026-12-11T09:00:00.000Z' }, // first day of the window
+    { id: 2, status: 'done', updated_at: AT, goal_id: 1, completed_at: '2026-12-10T09:00:00.000Z' }, // a day too early
+  );
+  data.habitLogs.push({ habitId: 1, completedAt: '2026-12-16T07:00:00' });
+  const state = r.reviewState(data, '2026-12-17', dayOf);
+  assert.equal(state.dueDay, '2026-12-13');
+  assert.equal(state.pending, true);
+  assert.deepEqual(state.goals, [
+    { goalId: 1, recent: { tasks: 1, habits: 1, milestones: 0 }, overdue: false },
+    { goalId: 2, recent: { tasks: 0, habits: 0, milestones: 0 }, overdue: true },
+  ]); // the paused goal is left out
+  // No active goal: nothing to review.
+  for (const goal of data.goals) goal.status = 'paused';
+  assert.equal(r.reviewState(data, '2026-12-17', dayOf).pending, false);
+});
+
+test('skip puts the week away; moving the review day after a review does not reopen it', () => {
+  const data = reviewFixture();
+  fails(() => r.skipReview(data, { dueDay: '2026-12-06' }, '2026-12-17', AT, dayOf), 409);
+  r.skipReview(data, { dueDay: '2026-12-13' }, '2026-12-17', AT, dayOf);
+  assert.equal(r.reviewState(data, '2026-12-17', dayOf).pending, false);
+  fails(() => r.skipReview(data, { dueDay: '2026-12-13' }, '2026-12-17', AT, dayOf), 409);
+  // Done on Thursday; review day moved to Tuesday: still done this week.
+  g.updateGoalSettings(data, { reviewDay: 2 });
+  assert.equal(r.reviewState(data, '2026-12-17', dayOf).pending, false);
+  // Next week it is due again.
+  assert.equal(r.reviewState(data, '2026-12-22', dayOf).pending, true);
+  assert.equal(r.reviewState(data, '2026-12-22', dayOf).dueDay, '2026-12-22');
+});
+
+test('submit validates every entry first and changes nothing on a mistake', () => {
+  const data = reviewFixture();
+  const before = JSON.stringify(data);
+  const submit = (entries: unknown, dueDay = '2026-12-13') => r.submitReview(data, { dueDay, entries }, '2026-12-17', AT, dayOf, noTask);
+  fails(() => submit([]), 400);
+  fails(() => submit([{ goalId: 3, check: 'on_track' }]), 400);                       // paused goal
+  fails(() => submit([{ goalId: 1, check: 'fine' }]), 400);
+  fails(() => submit([{ goalId: 1, check: 'stuck' }, { goalId: 1, check: 'stuck' }]), 400);
+  fails(() => submit([{ goalId: 1, check: 'stuck', action: 'archived' }]), 400);
+  fails(() => submit([{ goalId: 2, check: 'stuck', action: 'extended', newTargetDate: '2026-12-17' }]), 400);
+  fails(() => submit([{ goalId: 2, check: 'stuck', action: 'extended' }]), 400);
+  fails(() => submit([{ goalId: 1, check: 'stuck', moved: 'x'.repeat(2001) }]), 400);
+  fails(() => submit([{ goalId: 1, check: 'on_track' }], '2026-12-06'), 409);
+  assert.equal(JSON.stringify(data), before);
+});
+
+test('submit: next step becomes a linked task, actions change the goal, activity is kept with the entry', () => {
+  const data = reviewFixture();
+  data.habitLogs.push({ habitId: 1, completedAt: '2026-12-16T07:00:00' });
+  const made: [string, number][] = [];
+  const review = r.submitReview(data, {
+    dueDay: '2026-12-13',
+    entries: [
+      { goalId: 1, check: 'on_track', moved: '  Wired the motor driver  ', nextStep: ' Order a LiDAR ', action: 'paused' },
+      { goalId: 2, check: 'slipping', moved: '', action: 'extended', newTargetDate: '2027-04-12' },
+    ],
+  }, '2026-12-17', AT, dayOf, (title, goalId) => { made.push([title, goalId]); return 41; });
+  assert.deepEqual(made, [['Order a LiDAR', 1]]);
+  assert.deepEqual(review, {
+    id: 1, dueDay: '2026-12-13', at: AT, skipped: false, entries: [
+      { goalId: 1, check: 'on_track', moved: 'Wired the motor driver', nextStep: 'Order a LiDAR', nextTaskId: 41, action: 'paused', newTargetDate: null,
+        activity: { tasks: 0, habits: 1, milestones: 0 } },
+      { goalId: 2, check: 'slipping', moved: null, nextStep: null, nextTaskId: null, action: 'extended', newTargetDate: '2027-04-12',
+        activity: { tasks: 0, habits: 0, milestones: 0 } },
+    ],
+  });
+  assert.equal(data.goals[0].status, 'paused');
+  assert.equal(data.goals[0].statusChangedAt, AT);
+  assert.equal(data.goals[1].status, 'active');
+  assert.equal(data.goals[1].targetDate, '2027-04-12');
+  assert.equal(r.reviewState(data, '2026-12-17', dayOf).pending, false);
+  // Newest week first.
+  data.goalReviews.push({ id: 2, dueDay: '2026-12-06', at: AT, skipped: true, entries: [] });
+  assert.deepEqual(r.listReviews(data).map(x => x.dueDay), ['2026-12-13', '2026-12-06']);
+});
+
+test('review through the real database: the next step is a to-do task linked to the goal', t => databaseCase(t, `
+  const goal=db.createGoal({title:'Robotics'});
+  const state=db.getGoalReviewState();
+  assert.equal(state.pending,true);
+  assert.deepEqual(state.goals.map(x=>x.goalId),[goal.id]);
+  const review=db.submitGoalReview({dueDay:state.dueDay,entries:[{goalId:goal.id,check:'stuck',moved:'Nothing yet',nextStep:'Read the ROS tutorial'}]});
+  const created=db.getTask(review.entries[0].nextTaskId);
+  assert.equal(created.title,'Read the ROS tutorial'); assert.equal(created.goal_id,goal.id); assert.equal(created.status,'todo');
+  assert.equal(db.getGoalReviewState().pending,false);
+  assert.equal(fresh().goalReviews.length,1);
+  assert.equal(db.getGoalReviews()[0].entries[0].moved,'Nothing yet');
+  // Writing a review is not activity.
+  assert.equal(db.getGoalActivity().goals[0].lastActivityDay,null);
 `));

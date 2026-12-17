@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { queryKeys } from '../lib/queryKeys';
-import type { Goal, GoalInput, GoalSettings, MilestoneUpdate } from '../types';
+import type { Goal, GoalInput, GoalReviewEntryInput, GoalSettings, MilestoneUpdate } from '../types';
 
 // One small list for the whole app: the Goals page, the goal pickers and the goal tags.
 
@@ -76,6 +76,44 @@ export function useUpdateGoalSettings() {
   return useMutation({
     mutationFn: (data: Partial<GoalSettings>) => api.goals.updateSettings(data),
     onSuccess: settings => queryClient.setQueryData(queryKeys.goalSettings, settings),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity }),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalReview });
+    },
+  });
+}
+
+// ── Weekly review (Phase 3) ──────────────────────────────────────────────────
+
+/** Whether this week's review is due; always re-read when shown, so last-7-day counts are current. */
+export function useGoalReviewState() {
+  return useQuery({ queryKey: queryKeys.goalReview, queryFn: () => api.goals.reviewState(), staleTime: 0 });
+}
+
+/** Every finished or skipped review, newest week first: the goal journal and check-in trend. */
+export function useGoalReviews() {
+  return useQuery({ queryKey: queryKeys.goalReviews, queryFn: () => api.goals.reviews() });
+}
+
+export function useSubmitGoalReview() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { dueDay: string; entries: GoalReviewEntryInput[] }) => api.goals.submitReview(data),
+    // A review can change goal statuses and target dates, and next steps become tasks.
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.goals });
+      queryClient.invalidateQueries({ queryKey: queryKeys.tasks });
+    },
+  });
+}
+
+export function useSkipGoalReview() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (dueDay: string) => api.goals.skipReview(dueDay),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalReview });
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalReviews });
+    },
   });
 }

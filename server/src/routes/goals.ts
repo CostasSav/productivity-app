@@ -31,6 +31,23 @@ router.put('/settings', (req, res) => {
   res.json(db.updateGoalSettings(body(req)));
 });
 
+// Weekly review: GET says whether it is due; POST finishes it; /skip puts it away.
+router.get('/review', (_req, res) => {
+  res.json(db.getGoalReviewState());
+});
+
+router.post('/review', (req, res) => {
+  res.status(201).json(db.submitGoalReview(body(req)));
+});
+
+router.post('/review/skip', (req, res) => {
+  res.status(201).json(db.skipGoalReview(body(req)));
+});
+
+router.get('/reviews', (_req, res) => {
+  res.json(db.getGoalReviews());
+});
+
 router.put('/order', (req, res) => {
   db.reorderGoals(body(req));
   res.status(204).send();

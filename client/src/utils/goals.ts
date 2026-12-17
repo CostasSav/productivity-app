@@ -1,4 +1,4 @@
-import type { Goal, GoalActivity, GoalStatus, Habit, Section, Task } from '../types';
+import type { ActivityCounts, Goal, GoalActivity, GoalReview, GoalReviewEntry, GoalStatus, Habit, ReviewCheck, Section, Task } from '../types';
 
 // Pure helpers shared by the Goals page, the pickers and the tags.
 
@@ -121,4 +121,34 @@ export function newYearGoalYear(now: Date): number | null {
   if (month === 11 && day >= 20) return now.getFullYear() + 1;
   if (month === 0 && day <= 15) return now.getFullYear();
   return null;
+}
+
+// ── Weekly review (Phase 3) ──────────────────────────────────────────────────
+
+export const REVIEW_CHECKS: ReviewCheck[] = ['on_track', 'slipping', 'stuck'];
+export const REVIEW_CHECK_LABEL: Record<ReviewCheck, string> = { on_track: 'On track', slipping: 'Slipping', stuck: 'Stuck' };
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** The pre-filled answer to "What moved?": "2 tasks done, 3 habit check-ins", or '' for a quiet week. */
+export function movedPrefill(recent: ActivityCounts): string {
+  const parts = [
+    recent.tasks && `${recent.tasks} task${recent.tasks === 1 ? '' : 's'} done`,
+    recent.habits && `${recent.habits} habit check-in${recent.habits === 1 ? '' : 's'}`,
+    recent.milestones && `${recent.milestones} milestone${recent.milestones === 1 ? '' : 's'} reached`,
+  ].filter(Boolean);
+  return parts.join(', ');
+}
+
+export interface JournalEntry extends GoalReviewEntry { dueDay: string; at: string }
+
+/** A goal's review answers, newest week first (skipped reviews have none). */
+export function goalJournal(goalId: number, reviews: GoalReview[]): JournalEntry[] {
+  return reviews
+    .flatMap(r => r.entries.filter(e => e.goalId === goalId).map(e => ({ ...e, dueDay: r.dueDay, at: r.at })))
+    .sort((a, b) => b.dueDay.localeCompare(a.dueDay) || b.at.localeCompare(a.at));
+}
+
+/** Rough time for the review card: about 40 seconds a goal, at least a minute. */
+export function reviewMinutes(goalCount: number): number {
+  return Math.max(1, Math.round(goalCount * 0.7));
 }

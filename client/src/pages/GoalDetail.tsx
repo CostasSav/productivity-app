@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Goal, GoalActivity, GoalStatus, Habit, PlanningSummary, Section, Task } from '../types';
 import {
-  useGoals, useGoalActivity, useUpdateGoal, useDeleteGoal, useAddMilestone, useUpdateMilestone, useDeleteMilestone, useReorderMilestones,
+  useGoals, useGoalActivity, useGoalReviews, useUpdateGoal, useDeleteGoal, useAddMilestone, useUpdateMilestone, useDeleteMilestone, useReorderMilestones,
 } from '../hooks/useGoals';
 import { useTasksContext } from '../context/TasksContext';
 import { useSections } from '../hooks/useSections';
@@ -10,11 +10,12 @@ import { usePlanningsList, useUpdatePlanning } from '../hooks/usePlannings';
 import { GoalForm } from '../components/goals/GoalForm';
 import { ActivityBars } from '../components/goals/ActivityBars';
 import { AttentionBadge } from '../components/goals/AttentionBadge';
+import { GoalJournal } from '../components/goals/GoalJournal';
 import { TaskForm } from '../components/tasks/TaskForm';
 import { SectionBadge } from '../components/sections/SectionBadge';
 import { Modal } from '../components/ui/Modal';
 import { Spinner } from '../components/ui/Spinner';
-import { GOAL_STATUS_LABEL, directLinkCount, formatGoalDate, lastActivityText, linkedItems } from '../utils/goals';
+import { GOAL_STATUS_LABEL, directLinkCount, formatGoalDate, goalJournal, lastActivityText, linkedItems } from '../utils/goals';
 
 interface GoalDetailProps {
   id: number;
@@ -208,6 +209,8 @@ function Activity({ goal, activity, today }: { goal: Goal; activity?: GoalActivi
 export function GoalDetail({ id, onBack, onOpenSection, onOpenPlanning }: GoalDetailProps) {
   const { goals, isLoading } = useGoals();
   const { activity: activityData, byGoal } = useGoalActivity();
+  const { data: reviews = [] } = useGoalReviews();
+  const journal = useMemo(() => goalJournal(id, reviews), [id, reviews]);
   const goal = goals.find(g => g.id === id);
   const { tasks, createTask, updateTask } = useTasksContext();
   const { sections, createSection, updateSection } = useSections();
@@ -382,6 +385,8 @@ export function GoalDetail({ id, onBack, onOpenSection, onOpenPlanning }: GoalDe
           </div>
         )}
       </section>
+
+      <GoalJournal goal={goal} entries={journal} tasks={tasks} card={card} />
 
       {editing && <GoalForm initial={goal} activeCount={goals.filter(g => g.status === 'active').length}
         onSave={data => updateGoal.mutateAsync({ id: goal.id, data })} onClose={() => setEditing(false)} />}

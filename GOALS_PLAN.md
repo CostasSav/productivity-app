@@ -59,12 +59,14 @@ Reviews and edits are not activity.
    - last-activity signal through `GET /api/goals/activity`: amber "Quiet" after 14 days and red "Neglected" after 30, always with an icon and a label. The thresholds are one global setting (`GET`/`PUT /api/goals/settings`, in Settings → Goals). Only active goals are flagged, and the count starts from when the goal was set or resumed;
    - weekly activity bars: 12 weeks on the overview cards, 52 on the goal page with a tooltip per week (mouse or arrow keys) and a screen-reader table;
    - "Set your <year> goals" card on Today from Dec 20 to Jan 15. It opens the new-goal form preset to that year, counts the goals already set for it, and can be dismissed once per year.
-3. **Weekly review and goal journal.** From Sunday (day configurable), until done or skipped, each active goal gets:
-   - On track / Slipping / Stuck, shown as a trend on the goal page;
-   - "What moved?", pre-filled with the week's activity count;
-   - an optional next step, which creates a linked task;
-   - pause or drop actions;
-   - Achieved / Extend / Drop for goals past their target date.
+3. **Weekly review and goal journal** — done on `feature/goals`, 2026-12-17. A card on Today from the review day (Sunday by default, set in Settings → Goals) until the review is finished or skipped. A missed week is not stacked up: the next review day replaces it. The review goes one active goal per step and shows its why and its last 7 days. For each goal:
+   - On track / Slipping / Stuck (required), shown as a trend on the goal page;
+   - "What moved?", pre-filled with the last 7 days' activity;
+   - an optional next step, which becomes a to-do task linked to the goal;
+   - pause or drop;
+   - Achieved / Extend the date / Drop / Decide later, for goals past their target date.
+
+   Everything is saved at once (`POST /api/goals/review`, or `/review/skip`), and nothing changes if any answer is invalid. Each finished review is stored with each goal's activity that week (`GET /api/goals/reviews`). The goal page shows these answers as "Weekly check-ins": a trend of the last 12, then the journal, newest first. Writing a review is not activity.
 4. **Scriptable widget.** `MyWorkspaceGoals`, read-only, through a new `GET /api/widgets/goals` with the existing read token:
    - medium size shows 3 goals, large shows 5, most neglected first;
    - small shows "N goals need attention".

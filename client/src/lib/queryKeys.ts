@@ -20,6 +20,8 @@ export const queryKeys = {
   goals: ['goals'] as const,
   goalActivity: ['goals', 'activity'] as const,
   goalSettings: ['goals', 'settings'] as const,
+  goalReview: ['goals', 'review'] as const,
+  goalReviews: ['goals', 'reviews'] as const,
 
   // Pomodoro
   pomodoroSessions: ['pomodoroSessions'] as const,

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { attentionText, directLinkCount, effectiveGoalId, isOpenGoal, lastActivityText, lastWeeks, linkedItems, milestoneProgress, newYearGoalYear, relativeDay, splitGoals, tagGoal, weekOf } from '../src/utils/goals';
-import type { Goal, Habit, Section, Task } from '../src/types';
+import { attentionText, directLinkCount, goalJournal, movedPrefill, reviewMinutes, effectiveGoalId, isOpenGoal, lastActivityText, lastWeeks, linkedItems, milestoneProgress, newYearGoalYear, relativeDay, splitGoals, tagGoal, weekOf } from '../src/utils/goals';
+import type { Goal, GoalReview, Habit, Section, Task } from '../src/types';
 
 // Synthetic data only.
 const goal = (id: number, extra: Partial<Goal> = {}): Goal => ({
@@ -100,4 +100,24 @@ test('new-year card window: 20 December to 15 January', () => {
   assert.equal(newYearGoalYear(new Date(2027, 0, 15)), 2027);
   assert.equal(newYearGoalYear(new Date(2027, 0, 16)), null);
   assert.equal(newYearGoalYear(new Date(2027, 5, 1)), null);
+});
+
+test('review: "What moved?" starts from the week\'s activity', () => {
+  assert.equal(movedPrefill({ tasks: 2, habits: 3, milestones: 1 }), '2 tasks done, 3 habit check-ins, 1 milestone reached');
+  assert.equal(movedPrefill({ tasks: 1, habits: 0, milestones: 0 }), '1 task done');
+  assert.equal(movedPrefill({ tasks: 0, habits: 0, milestones: 0 }), '');
+  assert.equal(reviewMinutes(1), 1);
+  assert.equal(reviewMinutes(5), 4);
+});
+
+test('journal: one goal\'s answers, newest week first, skipped weeks left out', () => {
+  const entry = (goalId: number, check: 'on_track' | 'slipping' | 'stuck') =>
+    ({ goalId, check, moved: null, nextStep: null, nextTaskId: null, action: null, newTargetDate: null, activity: { tasks: 0, habits: 0, milestones: 0 } });
+  const reviews: GoalReview[] = [
+    { id: 1, dueDay: '2026-11-29', at: '2026-11-29T18:00:00.000Z', skipped: false, entries: [entry(1, 'stuck'), entry(2, 'on_track')] },
+    { id: 2, dueDay: '2026-12-06', at: '2026-12-06T18:00:00.000Z', skipped: true, entries: [] },
+    { id: 3, dueDay: '2026-12-13', at: '2026-12-14T08:00:00.000Z', skipped: false, entries: [entry(1, 'slipping')] },
+  ];
+  assert.deepEqual(goalJournal(1, reviews).map(e => [e.dueDay, e.check]), [['2026-12-13', 'slipping'], ['2026-11-29', 'stuck']]);
+  assert.deepEqual(goalJournal(3, reviews), []);
 });

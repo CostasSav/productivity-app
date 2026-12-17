@@ -1,4 +1,4 @@
-import type { Task, Note, NoteListItem, ExtractedTask, SummaryResult, Section, PomodoroSession, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, SleepEntry, SleepSettings, SleepStats, Book, BookWithCounts, BookNote, BookQuote, BookQuoteWithBook, BookLearning, BibliothecaSettings, BookStats, OpenLibraryResult, BookStatus, Planning, PlanningSummary, PlanningDetail, PlanningGroup, PlanningItem, PlanningUpdate, PlanningGroupUpdate, PlanningItemUpdate, PlanningSegment, PlanningSegmentInput, PlanningGroupDeleteMode, PlanningReorder, PlanningImportEntry, PlanningImportResult, PlanningSegmentResult, CalendarEventsResponse, CalendarRefreshResponse, Meeting, MeetingCreate, MeetingUpdate, Goal, GoalInput, MilestoneUpdate, GoalActivityResponse, GoalSettings } from '../types';
+import type { Task, Note, NoteListItem, ExtractedTask, SummaryResult, Section, PomodoroSession, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, SleepEntry, SleepSettings, SleepStats, Book, BookWithCounts, BookNote, BookQuote, BookQuoteWithBook, BookLearning, BibliothecaSettings, BookStats, OpenLibraryResult, BookStatus, Planning, PlanningSummary, PlanningDetail, PlanningGroup, PlanningItem, PlanningUpdate, PlanningGroupUpdate, PlanningItemUpdate, PlanningSegment, PlanningSegmentInput, PlanningGroupDeleteMode, PlanningReorder, PlanningImportEntry, PlanningImportResult, PlanningSegmentResult, CalendarEventsResponse, CalendarRefreshResponse, Meeting, MeetingCreate, MeetingUpdate, Goal, GoalInput, MilestoneUpdate, GoalActivityResponse, GoalReview, GoalReviewEntryInput, GoalReviewState, GoalSettings } from '../types';
 
 interface GratitudeStats { currentStreak: number; totalEntries: number; longestStreak: number; completedDates: string[]; }
 interface GratitudeSettingsUpdate { reminderEnabled: boolean; reminderTime: string; onboardingComplete: boolean; resetStreak: boolean; }
@@ -36,6 +36,11 @@ export const api = {
     activity: () => request<GoalActivityResponse>('/api/goals/activity'),
     settings: () => request<GoalSettings>('/api/goals/settings'),
     updateSettings: (data: Partial<GoalSettings>) => request<GoalSettings>('/api/goals/settings', { method: 'PUT', body: JSON.stringify(data) }),
+    reviewState: () => request<GoalReviewState>('/api/goals/review'),
+    reviews: () => request<GoalReview[]>('/api/goals/reviews'),
+    submitReview: (data: { dueDay: string; entries: GoalReviewEntryInput[] }) =>
+      request<GoalReview>('/api/goals/review', { method: 'POST', body: JSON.stringify(data) }),
+    skipReview: (dueDay: string) => request<GoalReview>('/api/goals/review/skip', { method: 'POST', body: JSON.stringify({ dueDay }) }),
     create: (data: GoalInput) => request<Goal>('/api/goals', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: number, data: GoalInput) => request<Goal>(`/api/goals/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     delete: (id: number) => request<void>(`/api/goals/${id}`, { method: 'DELETE' }),

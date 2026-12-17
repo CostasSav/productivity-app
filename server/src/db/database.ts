@@ -6,6 +6,7 @@ import type { Task, Note, Section, SubTask, PomodoroSession, RecurrenceType, Hab
 import * as planning from './planning';
 import * as meetings from './meetings';
 import * as goals from './goals';
+import * as goalReviews from './goalReviews';
 import { GROCERY_CATEGORIES } from '../types';
 
 const DB_PATH = process.env.DATA_DIR
@@ -36,6 +37,7 @@ interface DbData {
   meetings: Meeting[];
   goals: Goal[];
   goalSettings: goals.GoalSettings;
+  goalReviews: goalReviews.GoalReview[];
   _sectionSeq: number;
   _taskSeq: number;
   _noteSeq: number;
@@ -55,6 +57,7 @@ interface DbData {
   _planningItemSeq: number;
   _meetingSeq: number;
   _goalSeq: number;
+  _goalReviewSeq: number;
 }
 
 const DEFAULT_GRATITUDE_SETTINGS: GratitudeSettings = {
@@ -82,6 +85,7 @@ const EMPTY: DbData = {
   meetings: [], _meetingSeq: 0,
   goals: [], _goalSeq: 0,
   goalSettings: { ...goals.DEFAULT_GOAL_SETTINGS },
+  goalReviews: [], _goalReviewSeq: 0,
 };
 
 function validateDatabase(value: unknown): asserts value is DbData {
@@ -177,6 +181,7 @@ function load(): DbData {
     }
     goals.backfillGoalData(raw);
     goals.backfillGoalSettings(raw);
+    goalReviews.backfillGoalReviews(raw);
     return raw;
 }
 
@@ -1343,5 +1348,32 @@ export const db = {
   },
   updateGoalSettings(body: Record<string, unknown>): goals.GoalSettings {
     return mutate(data => goals.updateGoalSettings(data, body));
+  },
+  /** Whether this week's review is due, with each active goal's last 7 days. */
+  getGoalReviewState(instant = new Date()): goalReviews.ReviewState {
+    const zone = habitZone();
+    return goalReviews.reviewState(load(), widgetCalendarDate(instant.toISOString(), zone)!, value => habitLogCalendarDate(value, zone));
+  },
+  getGoalReviews(): goalReviews.GoalReview[] {
+    return goalReviews.listReviews(load());
+  },
+  submitGoalReview(body: Record<string, unknown>, instant = new Date()): goalReviews.GoalReview {
+    const zone = habitZone();
+    const today = widgetCalendarDate(instant.toISOString(), zone)!;
+    const at = instant.toISOString();
+    return mutate(data => goalReviews.submitReview(data, body, today, at, value => habitLogCalendarDate(value, zone), (title, goalId) => {
+      data._taskSeq += 1;
+      data.tasks.push({
+        id: data._taskSeq, title, description: null, status: 'todo', priority: 'medium', deadline: null, note_id: null, section_id: null,
+        recurrence: null, recurrence_day: null, recurrence_time: null, subtasks: [], pinnedToday: false, pinnedAt: null,
+        goal_id: goalId, completed_at: null, recurrenceIssued: false, created_at: at, updated_at: at,
+      });
+      return data._taskSeq;
+    }));
+  },
+  skipGoalReview(body: Record<string, unknown>, instant = new Date()): goalReviews.GoalReview {
+    const zone = habitZone();
+    const today = widgetCalendarDate(instant.toISOString(), zone)!;
+    return mutate(data => goalReviews.skipReview(data, body, today, instant.toISOString(), value => habitLogCalendarDate(value, zone)));
   },
 };

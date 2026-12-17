@@ -439,7 +439,7 @@ export interface Goal {
 export type GoalInput = Partial<Pick<Goal, 'title' | 'why' | 'description' | 'targetDate' | 'year' | 'status' | 'color' | 'icon'>>;
 export interface MilestoneUpdate { title?: string; targetDate?: string | null; done?: boolean }
 
-export interface GoalSettings { quietDays: number; neglectedDays: number }
+export interface GoalSettings { quietDays: number; neglectedDays: number; reviewDay: number /* 0 = Sunday ... 6 = Saturday */ }
 export type GoalAttention = 'ok' | 'quiet' | 'neglected';
 export interface GoalActivity {
   goalId: number;
@@ -450,3 +450,33 @@ export interface GoalActivity {
   weeks: Record<string, number>;   // Monday (YYYY-MM-DD) -> count; empty weeks left out
 }
 export interface GoalActivityResponse { today: string; settings: GoalSettings; goals: GoalActivity[] }
+
+// Weekly review (Phase 3)
+export type ReviewCheck = 'on_track' | 'slipping' | 'stuck';
+export type ReviewAction = 'paused' | 'dropped' | 'achieved' | 'extended';
+export interface ActivityCounts { tasks: number; habits: number; milestones: number }
+export interface GoalReviewEntry {
+  goalId: number;
+  check: ReviewCheck;
+  moved: string | null;
+  nextStep: string | null;
+  nextTaskId: number | null;
+  action: ReviewAction | null;
+  newTargetDate: string | null;
+  activity: ActivityCounts; // the goal's last 7 days when the review was done
+}
+export interface GoalReview { id: number; dueDay: string; at: string; skipped: boolean; entries: GoalReviewEntry[] }
+export interface GoalReviewState {
+  today: string;
+  dueDay: string;
+  pending: boolean;
+  goals: { goalId: number; recent: ActivityCounts; overdue: boolean }[];
+}
+export interface GoalReviewEntryInput {
+  goalId: number;
+  check: ReviewCheck;
+  moved?: string | null;
+  nextStep?: string | null;
+  action?: ReviewAction | null;
+  newTargetDate?: string | null;
+}

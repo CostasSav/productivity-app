@@ -12,6 +12,7 @@ import { Spinner } from '../components/ui/Spinner';
 import { FloatingPaths } from '../components/ui/background-paths';
 import { GoalsStrip } from '../components/goals/GoalsStrip';
 import { NewYearCard } from '../components/goals/NewYearCard';
+import { WeeklyReviewCard } from '../components/goals/WeeklyReviewCard';
 import { isDue, localDateStr, logToLocalDate, calcCurrentStreak, getMonday, getWeekLogCount, weeklyCountRemaining } from '../utils/habitStats';
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
@@ -625,6 +626,7 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
       </div>
 
       {onOpenGoals && <NewYearCard onSetGoals={year => onOpenGoals(year)} />}
+      <WeeklyReviewCard />
       {onOpenGoal && onOpenGoals && <GoalsStrip onOpenGoal={onOpenGoal} onOpenGoals={onOpenGoals} />}
 
       {(loading || habitsLoading) && <div className="flex justify-center py-12"><Spinner /></div>}
