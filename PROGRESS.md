@@ -3,8 +3,8 @@ project: productivity-app
 path: TestClaudeCode
 type: web app (React client + Node server, PWA)
 status: active
-phase: "Goals feature (GOALS_PLAN.md): Phases 1–4 done on branch feature/goals"
-next_step: "Try Goals on the phone with real data, merge feature/goals and deploy server + client together; then install MyWorkspaceGoals in Scriptable and check it on the phone"
+phase: "Goals feature (GOALS_PLAN.md): Phases 1–4 merged into main and pushed"
+next_step: "Check that server (Railway) and client (Vercel) both deployed from main, try Goals on the phone with real data, then install MyWorkspaceGoals in Scriptable and check it on the phone"
 blocked_on: ""
 repo: https://github.com/CostasSav/productivity-app
 updated: 2026-12-17
@@ -34,6 +34,7 @@ The folder is still called `TestClaudeCode`; this is the live repo.
 - Link with SecondBrain (vault ↔ app sync, see `SecondBrain/PROGRESS.md`)
 
 ## Log
+- 2026-12-17 — `feature/goals` fast-forwarded into `main` and pushed (with the three earlier local commits: CLAUDE.md/PROGRESS.md, Notes ↔ meetings, UI pass). origin/main now at the Goals Phase 4 commit
 - 2026-12-17 — Goals Phase 4 on `feature/goals`: `GET /api/widgets/goals` (read token, GET-only, no-store; active goals most neglected first, max 5, with attention, days quiet, last activity, last-7-days count, next milestone; totals and review-due flag; never the why/description/review notes) and `scriptable/MyWorkspaceGoals.js` (small: attention summary; medium: 3 goals; large: 5 with next milestone; read-only rows). 163 server tests, 65 Scriptable mock-runtime tests pass; endpoint checked against the real server on synthetic data with a throwaway token. Needs on-device check after deploy
 - 2026-12-17 — Goals Phase 3 on `feature/goals`: weekly review (`server/src/db/goalReviews.ts`; `GET /api/goals/review`, `POST /api/goals/review` and `/review/skip`, `GET /api/goals/reviews`; review day in goal settings, Sunday by default). The Today card shows from the review day until finished or skipped. The review goes one goal per step: why, last 7 days, On track/Slipping/Stuck, "What moved?" pre-filled, next step created as a linked task, pause/drop, Achieved/Extend/Drop for passed targets; saved all at once. The goal page gets "Weekly check-ins": trend of the last 12 plus the journal. 160 server + 42 client tests pass, tsc + build pass; checked in headless Chrome on synthetic data (desktop light, 390px dark), including skip and moving the review day
 - 2026-12-17 — Goals Phase 2 on `feature/goals`: `GET /api/goals/activity` (last activity per goal from done tasks, habit check-ins through linked habits and milestones; days quiet since the last activity or since the goal was set/resumed; weekly counts) and `GET`/`PUT /api/goals/settings` (quiet 14 / neglected 30 days by default). Client: Goals strip on Today (collapsible, not hideable, empty states), Quiet/Neglected badges with icon + label, 12-week bars on overview cards, 52-week bars on the goal page (tooltip by mouse/keyboard, screen-reader table), new-year card (Dec 20–Jan 15, opens the form preset to that year, dismissible per year), Settings → Goals thresholds; activity refreshes when tasks, sections or habit logs change. 154 server + 40 client tests pass, tsc + build pass; checked in headless Chrome on synthetic data (desktop, 390px, dark, faked 22 Dec date for the card)
