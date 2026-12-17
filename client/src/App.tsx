@@ -478,7 +478,8 @@ export default function App() {
         )}
         {view === 'calendar' && (
           <div className="flex-1 flex flex-col overflow-hidden md:overflow-y-auto md:p-8 animate-fade-in">
-            <CalendarView tasks={tasks} sections={sections} onUpdateTask={updateTask} onCreateTask={createTask} onCreateSection={createSection} />
+            <CalendarView tasks={tasks} sections={sections} onUpdateTask={updateTask} onCreateTask={createTask} onCreateSection={createSection}
+              onOpenNote={id => { setSelectedNoteId(id); setView('notes'); }} />
           </div>
         )}
         {view === 'habits' && (

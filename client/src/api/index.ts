@@ -1,4 +1,4 @@
-import type { Task, Note, NoteListItem, ExtractedTask, SummaryResult, Section, PomodoroSession, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, SleepEntry, SleepSettings, SleepStats, Book, BookWithCounts, BookNote, BookQuote, BookQuoteWithBook, BookLearning, BibliothecaSettings, BookStats, OpenLibraryResult, BookStatus, Planning, PlanningSummary, PlanningDetail, PlanningGroup, PlanningItem, PlanningUpdate, PlanningGroupUpdate, PlanningItemUpdate, PlanningSegment, PlanningSegmentInput, PlanningGroupDeleteMode, PlanningReorder, PlanningImportEntry, PlanningImportResult, PlanningSegmentResult, CalendarEventsResponse, CalendarRefreshResponse } from '../types';
+import type { Task, Note, NoteListItem, ExtractedTask, SummaryResult, Section, PomodoroSession, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, SleepEntry, SleepSettings, SleepStats, Book, BookWithCounts, BookNote, BookQuote, BookQuoteWithBook, BookLearning, BibliothecaSettings, BookStats, OpenLibraryResult, BookStatus, Planning, PlanningSummary, PlanningDetail, PlanningGroup, PlanningItem, PlanningUpdate, PlanningGroupUpdate, PlanningItemUpdate, PlanningSegment, PlanningSegmentInput, PlanningGroupDeleteMode, PlanningReorder, PlanningImportEntry, PlanningImportResult, PlanningSegmentResult, CalendarEventsResponse, CalendarRefreshResponse, Meeting, MeetingCreate, MeetingUpdate } from '../types';
 
 interface GratitudeStats { currentStreak: number; totalEntries: number; longestStreak: number; completedDates: string[]; }
 interface GratitudeSettingsUpdate { reminderEnabled: boolean; reminderTime: string; onboardingComplete: boolean; resetStreak: boolean; }
@@ -30,6 +30,15 @@ export const api = {
     create: (data: Partial<Note>) => request<Note>('/api/notes', { method: 'POST', body: JSON.stringify(data) }),
     update: (id: number, data: Partial<Note>) => request<Note>(`/api/notes/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id: number) => request<void>(`/api/notes/${id}`, { method: 'DELETE' }),
+  },
+  meetings: {
+    list: () => request<Meeting[]>('/api/meetings'),
+    /** An external event already linked or renamed is updated, not duplicated. */
+    create: (data: MeetingCreate) => request<Meeting>('/api/meetings', { method: 'POST', body: JSON.stringify(data) }),
+    /** meeting is null when an external event is left with no title and no note (its record is removed). */
+    update: (id: number, data: MeetingUpdate) =>
+      request<{ meeting: Meeting | null }>(`/api/meetings/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    delete: (id: number) => request<void>(`/api/meetings/${id}`, { method: 'DELETE' }),
   },
   pomodoroSessions: {
     list: () => request<PomodoroSession[]>('/api/pomodoro-sessions'),

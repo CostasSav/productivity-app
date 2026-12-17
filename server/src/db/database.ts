@@ -2,8 +2,9 @@ import path from 'path';
 import { DatabaseError, JsonStore } from './jsonStore';
 import { CompletionError, calendarDay, habitZone, logDay, setHabitState, updateTaskState } from './completion';
 import { buildWidgetSnapshot, widgetCalendarDate } from '../widgets/snapshot';
-import type { Task, Note, Section, SubTask, PomodoroSession, RecurrenceType, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, GroceryCategory, SleepEntry, SleepSettings, SleepStats, Book, BookNote, BookQuote, BookLearning, BibliothecaSettings, BookStats, BookWithCounts, BookStatus, Planning, PlanningGroup, PlanningItem, PlanningDetail, PlanningSummary } from '../types';
+import type { Task, Note, Section, SubTask, PomodoroSession, RecurrenceType, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, GroceryCategory, SleepEntry, SleepSettings, SleepStats, Book, BookNote, BookQuote, BookLearning, BibliothecaSettings, BookStats, BookWithCounts, BookStatus, Planning, PlanningGroup, PlanningItem, PlanningDetail, PlanningSummary, Meeting } from '../types';
 import * as planning from './planning';
+import * as meetings from './meetings';
 import { GROCERY_CATEGORIES } from '../types';
 
 const DB_PATH = process.env.DATA_DIR
@@ -31,6 +32,7 @@ interface DbData {
   plannings: Planning[];
   planningGroups: PlanningGroup[];
   planningItems: PlanningItem[];
+  meetings: Meeting[];
   _sectionSeq: number;
   _taskSeq: number;
   _noteSeq: number;
@@ -48,6 +50,7 @@ interface DbData {
   _planningSeq: number;
   _planningGroupSeq: number;
   _planningItemSeq: number;
+  _meetingSeq: number;
 }
 
 const DEFAULT_GRATITUDE_SETTINGS: GratitudeSettings = {
@@ -72,6 +75,7 @@ const EMPTY: DbData = {
   _bookSeq: 0, _bookNoteSeq: 0, _bookQuoteSeq: 0, _bookLearningSeq: 0,
   plannings: [], planningGroups: [], planningItems: [],
   _planningSeq: 0, _planningGroupSeq: 0, _planningItemSeq: 0,
+  meetings: [], _meetingSeq: 0,
 };
 
 function validateDatabase(value: unknown): asserts value is DbData {
@@ -143,6 +147,7 @@ function load(): DbData {
     if (raw._planningGroupSeq === undefined) raw._planningGroupSeq = 0;
     if (raw._planningItemSeq === undefined) raw._planningItemSeq = 0;
     planning.backfillPlanningData(raw);
+    meetings.backfillMeetingData(raw);
     // Backfill order field within each category
     if (Array.isArray(raw.groceryItems)) {
       const catOrders: Record<string, number> = {};
@@ -548,8 +553,9 @@ export const db = {
     const data = load();
     const before = data.notes.length;
     data.notes = data.notes.filter(n => n.id !== id);
-    data.tasks = data.tasks.map(t => t.note_id === id ? { ...t, note_id: null } : t);
     if (data.notes.length === before) return false;
+    data.tasks = data.tasks.map(t => t.note_id === id ? { ...t, note_id: null } : t);
+    meetings.detachDeletedNote(data, id, now());
     save(data);
     return true;
   },
@@ -1261,5 +1267,19 @@ export const db = {
   },
   revertPlanningSegment(itemId: number, body: unknown): PlanningItem {
     return mutate(data => planning.revertSegment(data, itemId, body, now(), taskWriter(data)));
+  },
+
+  // ── Meetings (time boxes linked to notes) ─────────────
+  getMeetings(): Meeting[] {
+    return meetings.listMeetings(load());
+  },
+  createMeeting(body: Record<string, unknown>): Meeting {
+    return mutate(data => meetings.createMeeting(data, body, now()));
+  },
+  updateMeeting(id: number, body: Record<string, unknown>): Meeting | null {
+    return mutate(data => meetings.updateMeeting(data, id, body, now()));
+  },
+  deleteMeeting(id: number): void {
+    mutate(data => meetings.deleteMeeting(data, id));
   },
 };

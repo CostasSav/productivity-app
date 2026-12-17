@@ -5,6 +5,8 @@ import { ApiError } from '../api/request';
 import { fetchCalendarEvents } from '../api/calendar';
 import { queryKeys } from '../lib/queryKeys';
 import { filterEventsForRange, paddedRange, refreshErrorMessage } from '../utils/calendarLayout';
+import { MEETINGS_FEED, mergeMeetings } from '../utils/meetings';
+import { useMeetings } from './useMeetings';
 import type { CalendarEvent, CalendarFeedInfo } from '../types';
 
 /** Visible local days, inclusive. null = no external events needed (e.g. Month view). */
@@ -23,14 +25,20 @@ export function useCalendarEvents(range: CalendarRange) {
     refetchOnWindowFocus: true,
     placeholderData: keepPreviousData,
   });
+  // Time boxes created in the app, and names / note links given to feed events.
+  const { meetings } = useMeetings(fetchRange !== null);
   const data = query.data;
   const first = range?.first, last = range?.last;
-  // enabled:false → no events and no legend.
+  // Feeds disabled → only the app's own time boxes (no feed events, no feed legend).
   const events = useMemo<CalendarEvent[]>(
-    () => (data?.enabled && first && last ? filterEventsForRange(data.events, first, last) : []),
-    [data, first, last],
+    () => (first && last ? filterEventsForRange(mergeMeetings(data?.enabled ? data.events : [], meetings), first, last) : []),
+    [data, meetings, first, last],
   );
-  const feeds: CalendarFeedInfo[] = data?.enabled ? data.feeds : [];
+  const hasLocal = events.some(e => e.feedId === MEETINGS_FEED.id);
+  const feeds = useMemo<CalendarFeedInfo[]>(
+    () => [...(data?.enabled ? data.feeds : []), ...(hasLocal ? [MEETINGS_FEED] : [])],
+    [data, hasLocal],
+  );
   return { events, feeds, enabled: !!data?.enabled, isLoading: query.isLoading, isError: query.isError };
 }
 

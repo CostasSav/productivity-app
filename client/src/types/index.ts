@@ -366,7 +366,39 @@ export interface PlanningReorder {
 // ── External calendars (read-only, from published .ics feeds) ─────────────────
 export type CalendarFeedStatus = 'pending' | 'ok' | 'timeout' | 'http_error' | 'parse_error' | 'disabled';
 export interface CalendarFeedInfo { id: string; label: string; color: string; lastSuccessAt: string | null; status: CalendarFeedStatus }
-/** start/end are UTC ISO strings; all-day events use UTC midnights of their dates with an exclusive end. */
-export interface CalendarEvent { id: string; feedId: string; title: string; start: string; end: string; allDay: boolean }
+/**
+ * start/end are UTC ISO strings; all-day events use UTC midnights of their dates with an exclusive end.
+ * `meeting` and `sourceTitle` are added on the client when app data (a note link, a custom title,
+ * or a time box created in the app) is merged in: see utils/meetings.ts.
+ */
+export interface CalendarEvent {
+  id: string; feedId: string; title: string; start: string; end: string; allDay: boolean;
+  meeting?: Meeting;
+  /** The feed's own title when a custom title replaces it. */
+  sourceTitle?: string;
+}
 export interface CalendarEventsResponse { enabled: boolean; feeds: CalendarFeedInfo[]; events: CalendarEvent[] }
 export interface CalendarRefreshResponse { enabled: boolean; feeds: CalendarFeedInfo[] }
+
+// ── Meetings (time boxes linked to notes) ─────────────────────────────────────
+// 'local': a time box created in the app. 'external': app data attached to one occurrence
+// of a read-only feed event (a custom title and/or a note link).
+export type MeetingKind = 'local' | 'external';
+export interface Meeting {
+  id: number;
+  kind: MeetingKind;
+  externalId: string | null;
+  feedId: string | null;
+  title: string | null;       // local: the title; external: custom title (null = feed title)
+  sourceTitle: string | null; // external: the feed title when last linked or renamed
+  start: string;
+  end: string;
+  allDay: boolean;
+  noteId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export type MeetingCreate =
+  | { kind: 'local'; title: string; start: string; end: string; allDay?: boolean; noteId?: number | null }
+  | { kind: 'external'; externalId: string; feedId: string; sourceTitle: string; start: string; end: string; allDay: boolean; title?: string | null; noteId?: number | null };
+export type MeetingUpdate = Partial<Pick<Meeting, 'title' | 'noteId' | 'start' | 'end' | 'allDay'>>;

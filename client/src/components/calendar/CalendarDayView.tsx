@@ -1,11 +1,11 @@
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useCallback } from 'react';
 import type { Task, Section } from '../../types';
 import { TaskForm } from '../tasks/TaskForm';
-import { ConflictBadge } from './CalendarTimeGrid';
+import { ConflictBadge, EventPopover, NoteMark, type PopoverState } from './CalendarTimeGrid';
 import { loadHiddenFeeds, saveHiddenFeeds } from './calendarPrefs';
 import { useCalendarEvents } from '../../hooks/useCalendar';
 import { localTodayStr, offsetDay, parseDateKey, weekOf } from '../../utils/date';
-import { eventInterval, filterEventsForRange, findConflicts, formatDayRange } from '../../utils/calendarLayout';
+import { conflictsWith, eventInterval, filterEventsForRange, findConflicts, formatDayRange } from '../../utils/calendarLayout';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -33,9 +33,11 @@ interface CalendarDayViewProps {
   filterSectionId?: number | null;
   /** Show the external-calendar agenda above the tasks (off on section pages). */
   showEvents?: boolean;
+  /** Opens a note linked to a calendar event (Notes tab). */
+  onOpenNote?: (noteId: number) => void;
 }
 
-export function CalendarDayView({ tasks, sections, onCreateTask, onUpdateTask, onCreateSection, filterSectionId, showEvents = false }: CalendarDayViewProps) {
+export function CalendarDayView({ tasks, sections, onCreateTask, onUpdateTask, onCreateSection, filterSectionId, showEvents = false, onOpenNote }: CalendarDayViewProps) {
   const today = localTodayStr();
   const [selectedDate, setSelectedDate] = useState(today);
   const [creatingForDate, setCreatingForDate] = useState<string | null>(null);
@@ -58,6 +60,10 @@ export function CalendarDayView({ tasks, sections, onCreateTask, onUpdateTask, o
     .sort((a, b) => Number(b.allDay) - Number(a.allDay) || eventInterval(a)[0] - eventInterval(b)[0] || a.title.localeCompare(b.title)),
   [calendar.events, selectedDate, hiddenFeeds]);
   const dayConflicts = useMemo(() => findConflicts(dayEvents), [dayEvents]);
+  // Tapping an event opens the same details as on desktop (title, linked note).
+  const [popover, setPopover] = useState<PopoverState | null>(null);
+  const popoverEvent = popover ? (calendar.events.find(e => e.id === popover.event.id) ?? popover.event) : null;
+  const closePopover = useCallback(() => setPopover(null), []);
 
   // Tasks for the selected day, sorted high→medium→low then title
   const dayTasks = tasks
@@ -169,13 +175,20 @@ export function CalendarDayView({ tasks, sections, onCreateTask, onUpdateTask, o
                 const feed = feedsById[event.feedId];
                 const conflict = dayConflicts.has(event.id);
                 return (
-                  <li key={event.id} className="flex items-center gap-2.5 px-3 py-2">
+                  <li key={event.id}>
+                    <button
+                      onClick={e => { const target = e.currentTarget; setPopover(prev => prev?.event.id === event.id ? null : { event, rect: target.getBoundingClientRect(), trigger: target }); }}
+                      aria-haspopup="dialog"
+                      className="w-full flex items-center gap-2.5 px-3 py-2 text-left cursor-pointer active:bg-gray-50 dark:active:bg-zinc-800/50"
+                    >
                     <span className="text-xs font-mono text-gray-500 dark:text-gray-400 w-[104px] flex-shrink-0 leading-tight">{formatDayRange(event, selectedDate)}</span>
                     <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: feed?.color ?? '#6b7280' }} aria-hidden />
                     <span className="flex-1 min-w-0 text-sm text-gray-800 dark:text-gray-100 truncate">
                       <span className="sr-only">{feed?.label ?? 'Calendar'}: </span>{event.title}
                     </span>
+                    {event.meeting?.noteId != null && <><NoteMark /><span className="sr-only">, linked to a note</span></>}
                     {conflict && <><ConflictBadge /><span className="sr-only">, overlaps another calendar</span></>}
+                    </button>
                   </li>
                 );
               })}
@@ -299,6 +312,17 @@ export function CalendarDayView({ tasks, sections, onCreateTask, onUpdateTask, o
           onSave={data => onCreateTask(data)}
           onClose={() => setCreatingForDate(null)}
           onCreateSection={onCreateSection}
+        />
+      )}
+      {popover && popoverEvent && (
+        <EventPopover
+          state={popover}
+          event={popoverEvent}
+          feed={feedsById[popoverEvent.feedId]}
+          overlapping={conflictsWith(popoverEvent, dayEvents)}
+          feeds={feedsById}
+          onClose={closePopover}
+          onOpenNote={onOpenNote && (id => { setPopover(null); onOpenNote(id); })}
         />
       )}
     </div>

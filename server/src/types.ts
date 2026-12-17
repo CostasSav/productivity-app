@@ -307,3 +307,24 @@ export interface PlanningDetail extends Planning {
   groups: PlanningGroup[];
   items: PlanningItem[];
 }
+
+// ── Meetings (time boxes linked to notes) ─────────────────────────────────────
+// 'local': a time box created in the app. 'external': app-side data attached to
+// one occurrence of a read-only calendar feed event (its id is stable per occurrence).
+
+export type MeetingKind = 'local' | 'external';
+
+export interface Meeting {
+  id: number;
+  kind: MeetingKind;
+  externalId: string | null;  // external only: the feed event's occurrence id
+  feedId: string | null;      // external only
+  title: string | null;       // local: the title; external: custom title (null = feed title)
+  sourceTitle: string | null; // external only: feed title when last linked or renamed
+  start: string;              // UTC ISO
+  end: string;                // UTC ISO
+  allDay: boolean;
+  noteId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}

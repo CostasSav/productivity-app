@@ -13,6 +13,9 @@ export const queryKeys = {
   notesBySection: (sectionId: number) => ['notes', { sectionId }] as const,
   note: (id: number) => ['notes', id] as const,
 
+  // Meetings (time boxes linked to notes)
+  meetings: ['meetings'] as const,
+
   // Pomodoro
   pomodoroSessions: ['pomodoroSessions'] as const,
 

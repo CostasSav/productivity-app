@@ -90,6 +90,8 @@ export function useDeleteNote() {
 
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: NOTE_LIST_KEY });
+      // The server unlinks the note's meetings.
+      queryClient.invalidateQueries({ queryKey: queryKeys.meetings });
     },
   });
 }

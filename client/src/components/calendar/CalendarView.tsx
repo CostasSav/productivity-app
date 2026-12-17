@@ -8,6 +8,7 @@ import { useMobile } from '../../hooks/useMobile';
 import { useCalendarEvents, useRefreshCalendar, refreshMessage } from '../../hooks/useCalendar';
 import { localTodayStr, offsetDay, parseDateKey, weekOf } from '../../utils/date';
 import { feedWarning } from '../../utils/calendarLayout';
+import { MEETINGS_FEED } from '../../utils/meetings';
 
 interface CalendarViewProps {
   tasks: Task[];
@@ -18,6 +19,8 @@ interface CalendarViewProps {
   filterSectionId?: number | null;
   /** Month grid only: no Week/Day switcher and no external calendars (used by SectionPage). */
   monthOnly?: boolean;
+  /** Opens a note linked to a calendar event (Notes tab). */
+  onOpenNote?: (noteId: number) => void;
 }
 
 const MODES: { id: CalendarMode; label: string }[] = [
@@ -71,7 +74,7 @@ function buildCalendar(year: number, month: number): (string | null)[][] {
   return weeks;
 }
 
-export function CalendarView({ tasks, sections, onUpdateTask, onCreateTask, onCreateSection, filterSectionId, monthOnly = false }: CalendarViewProps) {
+export function CalendarView({ tasks, sections, onUpdateTask, onCreateTask, onCreateSection, filterSectionId, monthOnly = false, onOpenNote }: CalendarViewProps) {
   // useMobile must be first so all hooks always run in the same order
   const isMobile = useMobile();
 
@@ -386,6 +389,7 @@ export function CalendarView({ tasks, sections, onUpdateTask, onCreateTask, onCr
         onCreateSection={onCreateSection}
         filterSectionId={filterSectionId}
         showEvents={!monthOnly}
+        onOpenNote={onOpenNote}
       />
     );
   }
@@ -476,12 +480,12 @@ export function CalendarView({ tasks, sections, onUpdateTask, onCreateTask, onCr
       )}
 
       {/* External calendar legend: one toggle chip per feed + refresh (Week/Day only) */}
-      {timeMode && calendar.enabled && calendar.feeds.length > 0 && (
+      {timeMode && calendar.feeds.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 mb-3">
           <span className="text-xs text-gray-400 dark:text-gray-500 mr-1">Calendars:</span>
           {calendar.feeds.map(feed => {
             const hidden = hiddenFeeds.has(feed.id);
-            const warning = feedWarning(feed, Date.now());
+            const warning = feed.id === MEETINGS_FEED.id ? null : feedWarning(feed, Date.now());
             return (
               <button
                 key={feed.id}
@@ -500,7 +504,7 @@ export function CalendarView({ tasks, sections, onUpdateTask, onCreateTask, onCr
               </button>
             );
           })}
-          <button
+          {calendar.enabled && <button
             onClick={runRefresh}
             disabled={refresh.isPending}
             aria-label="Refresh calendars"
@@ -508,7 +512,7 @@ export function CalendarView({ tasks, sections, onUpdateTask, onCreateTask, onCr
             className="w-7 h-7 flex items-center justify-center rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
           >
             <svg className={`w-3.5 h-3.5 ${refresh.isPending ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
-          </button>
+          </button>}
           <span role="status" className="text-xs text-gray-400 dark:text-gray-500">{refreshNote}</span>
         </div>
       )}
@@ -525,6 +529,7 @@ export function CalendarView({ tasks, sections, onUpdateTask, onCreateTask, onCr
           feeds={feedsById}
           tasksByDate={tasksByDate}
           renderTask={task => renderTaskPill(task, false)}
+          onOpenNote={onOpenNote}
           allDayCellProps={day => ({
             onDragOver: e => { e.preventDefault(); setDragOverDate(day); },
             onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOverDate(null); },

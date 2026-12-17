@@ -4,8 +4,10 @@ import { parseDateKey } from '../../utils/date';
 import {
   allDayEventsFor, conflictsWith, findConflicts, formatDayRange, formatEventRange, packColumns, splitTimedEvents,
 } from '../../utils/calendarLayout';
+import { EventMeetingPanel } from './EventMeetingPanel';
 
-// Week (7 columns) and Day (1 column) hourly grid. External events are read-only.
+// Week (7 columns) and Day (1 column) hourly grid. Feed events are read-only; the app only adds
+// a title and a note link to them (see EventMeetingPanel). The app's own time boxes are on the Meetings calendar.
 
 const HOUR_PX = 48;
 const PX_PER_MIN = HOUR_PX / 60;
@@ -24,6 +26,7 @@ interface CalendarTimeGridProps {
   renderTask: (task: Task) => ReactNode;
   /** Extra props for each day's all-day cell (e.g. drop target for tasks). */
   allDayCellProps?: (day: string) => HTMLAttributes<HTMLDivElement>;
+  onOpenNote?: (noteId: number) => void;
 }
 
 function useNow(intervalMs = 60000) {
@@ -36,7 +39,17 @@ function useNow(intervalMs = 60000) {
 }
 
 export function eventLabel(event: CalendarEvent, feed: CalendarFeedInfo | undefined, conflict: boolean) {
-  return `${feed?.label ?? 'Calendar'}, ${formatEventRange(event)}, ${event.title}${conflict ? ', overlaps another calendar' : ''}`;
+  return `${feed?.label ?? 'Calendar'}, ${formatEventRange(event)}, ${event.title}${event.meeting?.noteId != null ? ', linked to a note' : ''}${conflict ? ', overlaps another calendar' : ''}`;
+}
+
+/** Marks an event linked to a note. */
+export function NoteMark({ className = '' }: { className?: string }) {
+  return (
+    <svg className={`w-3 h-3 flex-shrink-0 opacity-70 ${className}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} aria-hidden>
+      <title>Linked to a note</title>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+    </svg>
+  );
 }
 
 export function ConflictBadge({ className = '' }: { className?: string }) {
@@ -49,16 +62,17 @@ export function ConflictBadge({ className = '' }: { className?: string }) {
   );
 }
 
-interface PopoverState { event: CalendarEvent; rect: DOMRect; trigger: HTMLElement }
+export interface PopoverState { event: CalendarEvent; rect: DOMRect; trigger: HTMLElement }
 
-function EventPopover({ state, feed, overlapping, feeds, onClose }: {
-  state: PopoverState; feed: CalendarFeedInfo | undefined; overlapping: CalendarEvent[];
-  feeds: Record<string, CalendarFeedInfo>; onClose: (restoreFocus: boolean) => void;
+/** `event` is the current version of state.event (it changes when a title or note is saved). */
+export function EventPopover({ state, event, feed, overlapping, feeds, onClose, onOpenNote }: {
+  state: PopoverState; event: CalendarEvent; feed: CalendarFeedInfo | undefined; overlapping: CalendarEvent[];
+  feeds: Record<string, CalendarFeedInfo>; onClose: (restoreFocus: boolean) => void; onOpenNote?: (noteId: number) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const width = 272;
+  const width = Math.min(288, window.innerWidth - 16);
   const left = state.rect.right + 8 + width <= window.innerWidth ? state.rect.right + 8 : Math.max(8, state.rect.left - width - 8);
-  const top = Math.min(Math.max(8, state.rect.top), window.innerHeight - 220);
+  const top = Math.min(Math.max(8, state.rect.top), Math.max(8, window.innerHeight - 400));
 
   useEffect(() => {
     ref.current?.focus();
@@ -76,16 +90,16 @@ function EventPopover({ state, feed, overlapping, feeds, onClose }: {
     <div
       ref={ref}
       role="dialog"
-      aria-label={state.event.title}
+      aria-label={event.title}
       tabIndex={-1}
-      className="fixed z-50 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-[#111113] shadow-xl p-3 outline-none"
-      style={{ left, top, width }}
+      className="fixed z-50 rounded-lg border border-gray-200 dark:border-zinc-700 bg-white dark:bg-[#111113] shadow-xl p-3 outline-none overflow-y-auto"
+      style={{ left, top, width, maxHeight: window.innerHeight - top - 8 }}
     >
       <div className="flex items-start gap-2">
         <span className="w-1 self-stretch rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 break-words">{state.event.title}</p>
-          <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">{formatEventRange(state.event)}</p>
+          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 break-words">{event.title}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">{formatEventRange(event)}</p>
           <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400 mt-1">
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
             {feed?.label ?? 'Calendar'}
@@ -102,6 +116,7 @@ function EventPopover({ state, feed, overlapping, feeds, onClose }: {
               </ul>
             </div>
           )}
+          <EventMeetingPanel key={event.id} event={event} onOpenNote={onOpenNote} onDeleted={() => onClose(false)} />
         </div>
         <button
           onClick={() => onClose(true)}
@@ -115,7 +130,7 @@ function EventPopover({ state, feed, overlapping, feeds, onClose }: {
   );
 }
 
-export function CalendarTimeGrid({ days, today, events, feeds, tasksByDate, renderTask, allDayCellProps }: CalendarTimeGridProps) {
+export function CalendarTimeGrid({ days, today, events, feeds, tasksByDate, renderTask, allDayCellProps, onOpenNote }: CalendarTimeGridProps) {
   const now = useNow();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [popover, setPopover] = useState<PopoverState | null>(null);
@@ -199,6 +214,7 @@ export function CalendarTimeGrid({ days, today, events, feeds, tasksByDate, rend
                     className="w-full text-left text-xs px-1.5 py-0.5 rounded truncate text-gray-800 dark:text-gray-100 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
                     style={eventStyle(event.feedId)}
                   >
+                    {event.meeting?.noteId != null && <NoteMark className="inline mr-1 -mt-px" />}
                     {event.title}
                   </button>
                 ))}
@@ -265,6 +281,7 @@ export function CalendarTimeGrid({ days, today, events, feeds, tasksByDate, rend
                           {event.title}
                           {compact && <span className="font-normal opacity-70"> · {formatDayRange(event, day).split('–')[0]}</span>}
                         </span>
+                        {event.meeting?.noteId != null && <NoteMark className="mt-px" />}
                         {conflict && <ConflictBadge className="mt-px" />}
                       </span>
                       {!compact && <span className="block text-[10px] leading-tight opacity-70 truncate">{formatDayRange(event, day)}</span>}
@@ -286,15 +303,20 @@ export function CalendarTimeGrid({ days, today, events, feeds, tasksByDate, rend
         </div>
       </div>
 
-      {popover && (
-        <EventPopover
-          state={popover}
-          feed={feeds[popover.event.feedId]}
-          overlapping={conflictsWith(popover.event, events)}
-          feeds={feeds}
-          onClose={closePopover}
-        />
-      )}
+      {popover && (() => {
+        const event = events.find(e => e.id === popover.event.id) ?? popover.event;
+        return (
+          <EventPopover
+            state={popover}
+            event={event}
+            feed={feeds[event.feedId]}
+            overlapping={conflictsWith(event, events)}
+            feeds={feeds}
+            onClose={closePopover}
+            onOpenNote={onOpenNote && (id => { setPopover(null); onOpenNote(id); })}
+          />
+        );
+      })()}
     </div>
   );
 }

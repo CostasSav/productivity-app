@@ -7,6 +7,7 @@ import { invalidateAllMissingTasks } from '../../hooks/usePlannings';
 import { Spinner } from '../ui/Spinner';
 import { Modal } from '../ui/Modal';
 import { SectionSelector } from '../sections/SectionSelector';
+import { NoteMeetings } from './NoteMeetings';
 
 interface NoteEditorProps {
   note: Note;
@@ -282,6 +283,8 @@ export function NoteEditor({ note, sections, onUpdate, onTasksAdded, onNoteUpdat
       <div className="px-6 pb-2">
         <SectionSelector sections={sections} value={sectionId} onChange={handleSectionChange} onCreateSection={onCreateSection} />
       </div>
+
+      <NoteMeetings noteId={note.id} noteTitle={title} />
 
       <div className="flex items-center px-6 pb-2 border-b border-gray-200 dark:border-zinc-800/60">
         <span className="ml-auto text-xs text-gray-400 dark:text-gray-500">{saving ? 'Saving...' : 'Auto-saved'}</span>

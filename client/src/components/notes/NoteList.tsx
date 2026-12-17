@@ -1,6 +1,8 @@
-﻿import { useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import type { NoteListItem, Section } from '../../types';
 import { NoteItem } from './NoteItem';
+import { useMeetings } from '../../hooks/useMeetings';
+import { meetingsForNote } from '../../utils/meetings';
 
 interface NoteListProps {
   notes: NoteListItem[];
@@ -28,6 +30,11 @@ function SkeletonNoteItem() {
 
 export function NoteList({ notes, sections, loading, selectedId, filterSectionId, onSelect, onNew, onDelete }: NoteListProps) {
   const [sectionFilter, setSectionFilter] = useState<number | null | 'all'>('all');
+  const { meetings } = useMeetings();
+  const meetingsByNote = useMemo(() => {
+    const ids = new Set(meetings.map(m => m.noteId).filter((id): id is number => id !== null));
+    return new Map([...ids].map(id => [id, meetingsForNote(meetings, id)]));
+  }, [meetings]);
 
   const displayed = (() => {
     if (filterSectionId !== undefined) return notes.filter(n => n.section_id === filterSectionId);
@@ -100,6 +107,8 @@ export function NoteList({ notes, sections, loading, selectedId, filterSectionId
             note={note}
             section={sections.find(s => s.id === note.section_id) ?? null}
             selected={note.id === selectedId}
+            meeting={meetingsByNote.get(note.id)?.[0]}
+            meetingCount={meetingsByNote.get(note.id)?.length}
             onClick={() => onSelect(note.id)}
             onDelete={onDelete}
           />
