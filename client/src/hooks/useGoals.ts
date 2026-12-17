@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../api';
 import { queryKeys } from '../lib/queryKeys';
-import type { Goal, GoalInput, MilestoneUpdate } from '../types';
+import type { Goal, GoalInput, GoalSettings, MilestoneUpdate } from '../types';
 
 // One small list for the whole app: the Goals page, the goal pickers and the goal tags.
 
@@ -51,5 +51,31 @@ export function useDeleteGoal() {
         queryClient.invalidateQueries({ queryKey });
       }
     },
+  });
+}
+
+// ── Activity and quiet thresholds (Phase 2) ──────────────────────────────────
+
+/** Last activity, quiet flags and weekly counts per goal; refetched when tasks, habit logs or links change. */
+export function useGoalActivity() {
+  const query = useQuery({
+    queryKey: queryKeys.goalActivity,
+    queryFn: () => api.goals.activity(),
+    staleTime: 60000,
+  });
+  const byGoal = new Map((query.data?.goals ?? []).map(a => [a.goalId, a]));
+  return { activity: query.data, byGoal, isLoading: query.isLoading };
+}
+
+export function useGoalSettings() {
+  return useQuery({ queryKey: queryKeys.goalSettings, queryFn: () => api.goals.settings() });
+}
+
+export function useUpdateGoalSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Partial<GoalSettings>) => api.goals.updateSettings(data),
+    onSuccess: settings => queryClient.setQueryData(queryKeys.goalSettings, settings),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity }),
   });
 }

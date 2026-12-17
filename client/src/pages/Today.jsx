@@ -10,6 +10,8 @@ import { PriorityBadge } from '../components/ui/Badge';
 import { SectionBadge } from '../components/sections/SectionBadge';
 import { Spinner } from '../components/ui/Spinner';
 import { FloatingPaths } from '../components/ui/background-paths';
+import { GoalsStrip } from '../components/goals/GoalsStrip';
+import { NewYearCard } from '../components/goals/NewYearCard';
 import { isDue, localDateStr, logToLocalDate, calcCurrentStreak, getMonday, getWeekLogCount, weeklyCountRemaining } from '../utils/habitStats';
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 };
@@ -432,7 +434,7 @@ function TodaySleepCard({ entry, stats, allEntries, onSave, onNavigateSleep }) {
   );
 }
 
-export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onNavigateSleep }) {
+export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onNavigateSleep, onOpenGoal, onOpenGoals }) {
   const { tasks, loading, error: tasksError, reload: reloadTasks, updateTask, toggleSubtask } = useTasksContext();
   const { sections } = useSections();
   const { totalByTaskId, todayByTaskId } = usePomodoroSessions();
@@ -621,6 +623,9 @@ export function Today({ onFocusTask, onNavigateGratitude, onNavigateGrocery, onN
           )}
         </div>
       </div>
+
+      {onOpenGoals && <NewYearCard onSetGoals={year => onOpenGoals(year)} />}
+      {onOpenGoal && onOpenGoals && <GoalsStrip onOpenGoal={onOpenGoal} onOpenGoals={onOpenGoals} />}
 
       {(loading || habitsLoading) && <div className="flex justify-center py-12"><Spinner /></div>}
 

@@ -1,4 +1,4 @@
-import type { Goal, GoalStatus, Habit, Section, Task } from '../types';
+import type { Goal, GoalActivity, GoalStatus, Habit, Section, Task } from '../types';
 
 // Pure helpers shared by the Goals page, the pickers and the tags.
 
@@ -73,4 +73,52 @@ export function milestoneProgress(goal: Pick<Goal, 'milestones'>): { done: numbe
 
 export function formatGoalDate(day: string): string {
   return new Date(day + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// ── Activity (Phase 2) ────────────────────────────────────────────────────────
+
+const DAY_MS = 86400000;
+const toDayNumber = (day: string) => Date.parse(day + 'T00:00:00Z') / DAY_MS;
+const fromDayNumber = (n: number) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+
+/** Monday of a YYYY-MM-DD day (same rule as the server). */
+export function weekOf(day: string): string {
+  const n = toDayNumber(day);
+  return fromDayNumber(n - ((new Date(n * DAY_MS).getUTCDay() + 6) % 7));
+}
+
+/** The Mondays of the `count` weeks ending with the week of `today`, oldest first. */
+export function lastWeeks(today: string, count: number): string[] {
+  const end = toDayNumber(weekOf(today));
+  return Array.from({ length: count }, (_, i) => fromDayNumber(end - (count - 1 - i) * 7));
+}
+
+/** "today", "yesterday", "5 days ago", "3 weeks ago", "4 months ago". */
+export function relativeDay(day: string, today: string): string {
+  const days = Math.round(toDayNumber(today) - toDayNumber(day));
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  return `${Math.floor(days / 30)} months ago`;
+}
+
+export function lastActivityText(activity: Pick<GoalActivity, 'lastActivityDay'> | undefined, today: string | undefined): string {
+  if (!activity || !today) return '';
+  return activity.lastActivityDay ? `Last activity ${relativeDay(activity.lastActivityDay, today)}` : 'No activity yet';
+}
+
+/** The words that go with the amber/red marker; never colour alone. */
+export function attentionText(activity: Pick<GoalActivity, 'attention' | 'daysQuiet'> | undefined): string | null {
+  if (activity?.attention === 'quiet') return `Quiet for ${activity.daysQuiet} days`;
+  if (activity?.attention === 'neglected') return `Neglected for ${activity.daysQuiet} days`;
+  return null;
+}
+
+/** From 20 December to 15 January, the year to set goals for; otherwise null. */
+export function newYearGoalYear(now: Date): number | null {
+  const month = now.getMonth(), day = now.getDate();
+  if (month === 11 && day >= 20) return now.getFullYear() + 1;
+  if (month === 0 && day <= 15) return now.getFullYear();
+  return null;
 }

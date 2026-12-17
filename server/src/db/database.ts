@@ -1,7 +1,7 @@
 import path from 'path';
 import { DatabaseError, JsonStore } from './jsonStore';
 import { CompletionError, calendarDay, habitZone, logDay, setHabitState, updateTaskState } from './completion';
-import { buildWidgetSnapshot, widgetCalendarDate } from '../widgets/snapshot';
+import { buildWidgetSnapshot, widgetCalendarDate, habitLogCalendarDate } from '../widgets/snapshot';
 import type { Task, Note, Section, SubTask, PomodoroSession, RecurrenceType, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, GroceryCategory, SleepEntry, SleepSettings, SleepStats, Book, BookNote, BookQuote, BookLearning, BibliothecaSettings, BookStats, BookWithCounts, BookStatus, Planning, PlanningGroup, PlanningItem, PlanningDetail, PlanningSummary, Meeting, Goal } from '../types';
 import * as planning from './planning';
 import * as meetings from './meetings';
@@ -35,6 +35,7 @@ interface DbData {
   planningItems: PlanningItem[];
   meetings: Meeting[];
   goals: Goal[];
+  goalSettings: goals.GoalSettings;
   _sectionSeq: number;
   _taskSeq: number;
   _noteSeq: number;
@@ -80,6 +81,7 @@ const EMPTY: DbData = {
   _planningSeq: 0, _planningGroupSeq: 0, _planningItemSeq: 0,
   meetings: [], _meetingSeq: 0,
   goals: [], _goalSeq: 0,
+  goalSettings: { ...goals.DEFAULT_GOAL_SETTINGS },
 };
 
 function validateDatabase(value: unknown): asserts value is DbData {
@@ -174,6 +176,7 @@ function load(): DbData {
       raw.tasks = (raw.tasks as any[]).map((t: any) => ({ subtasks: [], pinnedToday: false, pinnedAt: null, ...t }));
     }
     goals.backfillGoalData(raw);
+    goals.backfillGoalSettings(raw);
     return raw;
 }
 
@@ -1327,5 +1330,18 @@ export const db = {
   },
   reorderGoalMilestones(goalId: number, body: Record<string, unknown>): Goal {
     return mutate(data => goals.reorderMilestones(data, goalId, body, now()));
+  },
+  /** Last activity, quiet flags and weekly counts, in the app's time zone (the widget's). */
+  getGoalActivity(instant = new Date()): { today: string; settings: goals.GoalSettings; goals: goals.GoalActivity[] } {
+    const data = load();
+    const zone = habitZone();
+    const today = widgetCalendarDate(instant.toISOString(), zone)!;
+    return { today, settings: data.goalSettings, goals: goals.goalActivity(data, today, value => habitLogCalendarDate(value, zone)) };
+  },
+  getGoalSettings(): goals.GoalSettings {
+    return load().goalSettings;
+  },
+  updateGoalSettings(body: Record<string, unknown>): goals.GoalSettings {
+    return mutate(data => goals.updateGoalSettings(data, body));
   },
 };

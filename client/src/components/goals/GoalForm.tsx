@@ -10,19 +10,21 @@ const hintCls = 'text-xs text-gray-500 dark:text-gray-400 mb-1.5';
 
 interface GoalFormProps {
   initial?: Goal;
+  /** Year preset for a new goal (the new-year card sets next year's goals). */
+  defaultYear?: number;
   /** Active goals today, for the soft-limit warning on a new goal. */
   activeCount: number;
   onSave: (data: GoalInput) => Promise<unknown>;
   onClose: () => void;
 }
 
-export function GoalForm({ initial, activeCount, onSave, onClose }: GoalFormProps) {
+export function GoalForm({ initial, defaultYear, activeCount, onSave, onClose }: GoalFormProps) {
   const thisYear = new Date().getFullYear();
   const [title, setTitle] = useState(initial?.title ?? '');
   const [why, setWhy] = useState(initial?.why ?? '');
   const [description, setDescription] = useState(initial?.description ?? '');
   const [targetDate, setTargetDate] = useState(initial?.targetDate ?? '');
-  const [year, setYear] = useState(initial?.year ?? thisYear);
+  const [year, setYear] = useState(initial?.year ?? defaultYear ?? thisYear);
   const [icon, setIcon] = useState(initial?.icon ?? GOAL_ICONS[0]);
   const [color, setColor] = useState(initial?.color ?? PALETTE[0]);
   const [saving, setSaving] = useState(false);

@@ -54,11 +54,11 @@ Reviews and edits are not activity.
    - goal tags on tasks, habits and the section header;
    - Goals in the sidebar's top group and in Ctrl+K;
    - task `completed_at`.
-2. **Bringing goals back:**
-   - Goals strip at the top of Today: collapsible, cannot be hidden, "Set your first goal" when empty;
-   - last-activity signal, amber after 14 days and red after 30 (one global setting);
-   - weekly activity bars on the overview and goal page;
-   - "Set your <year> goals" card on Today from Dec 20 to Jan 15.
+2. **Bringing goals back** — done on `feature/goals`, 2026-12-17:
+   - Goals strip at the top of Today: collapsible (remembered on the device), cannot be hidden, "Set your first goal" when empty. Each row shows the next open milestone and the last activity;
+   - last-activity signal through `GET /api/goals/activity`: amber "Quiet" after 14 days and red "Neglected" after 30, always with an icon and a label. The thresholds are one global setting (`GET`/`PUT /api/goals/settings`, in Settings → Goals). Only active goals are flagged, and the count starts from when the goal was set or resumed;
+   - weekly activity bars: 12 weeks on the overview cards, 52 on the goal page with a tooltip per week (mouse or arrow keys) and a screen-reader table;
+   - "Set your <year> goals" card on Today from Dec 20 to Jan 15. It opens the new-goal form preset to that year, counts the goals already set for it, and can be dismissed once per year.
 3. **Weekly review and goal journal.** From Sunday (day configurable), until done or skipped, each active goal gets:
    - On track / Slipping / Stuck, shown as a trend on the goal page;
    - "What moved?", pre-filled with the week's activity count;

@@ -42,6 +42,8 @@ export function useUpdateSection() {
 
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: SECTION_KEY });
+      // A section's goal link decides which goal its tasks count for.
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
     },
   });
 }

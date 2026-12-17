@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import { TaskList } from './components/tasks/TaskList';
 import { NoteList } from './components/notes/NoteList';
 import { NoteEditor } from './components/notes/NoteEditor';
@@ -76,6 +76,9 @@ export default function App() {
   const { logout } = useAuth();
   const [showWelcome, setShowWelcome] = useState(() => !localStorage.getItem(WELCOME_KEY));
   const [view, setView] = useState<View>(() => readSessionView());
+  // Set by the new-year card / empty goals strip on Today: open Goals with the new-goal form for that year.
+  const [goalCreateYear, setGoalCreateYear] = useState<number | null>(null);
+  const clearGoalCreateYear = useCallback(() => setGoalCreateYear(null), []);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -476,7 +479,9 @@ export default function App() {
         <div className="flex-1 flex overflow-hidden relative">
         {view === 'today' && (
           <div className="flex-1 overflow-y-auto page-scroll animate-fade-in">
-            <Today onFocusTask={handleFocusTask} onNavigateGratitude={() => setView('gratitude')} onNavigateGrocery={() => setView('grocery')} onNavigateSleep={() => setView('sleep')} />
+            <Today onFocusTask={handleFocusTask} onNavigateGratitude={() => setView('gratitude')} onNavigateGrocery={() => setView('grocery')} onNavigateSleep={() => setView('sleep')}
+              onOpenGoal={id => setView({ type: 'goal', id })}
+              onOpenGoals={year => { setGoalCreateYear(year ?? null); setView('goals'); }} />
           </div>
         )}
         {view === 'tasks' && (
@@ -497,7 +502,7 @@ export default function App() {
         )}
         {view === 'goals' && (
           <div className="flex-1 overflow-y-auto page-scroll animate-fade-in">
-            <Goals onOpen={id => setView({ type: 'goal', id })} />
+            <Goals onOpen={id => setView({ type: 'goal', id })} createYear={goalCreateYear} onCreateHandled={clearGoalCreateYear} />
           </div>
         )}
         {typeof view === 'object' && view.type === 'goal' && (

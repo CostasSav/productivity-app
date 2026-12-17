@@ -438,3 +438,15 @@ export interface Goal {
 
 export type GoalInput = Partial<Pick<Goal, 'title' | 'why' | 'description' | 'targetDate' | 'year' | 'status' | 'color' | 'icon'>>;
 export interface MilestoneUpdate { title?: string; targetDate?: string | null; done?: boolean }
+
+export interface GoalSettings { quietDays: number; neglectedDays: number }
+export type GoalAttention = 'ok' | 'quiet' | 'neglected';
+export interface GoalActivity {
+  goalId: number;
+  lastActivityDay: string | null;  // YYYY-MM-DD
+  daysQuiet: number;               // since the last activity, or since the goal was set or resumed
+  attention: GoalAttention | null; // null unless active
+  counts: { tasks: number; habits: number; milestones: number };
+  weeks: Record<string, number>;   // Monday (YYYY-MM-DD) -> count; empty weeks left out
+}
+export interface GoalActivityResponse { today: string; settings: GoalSettings; goals: GoalActivity[] }

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useGratitude, useUpdateGratitudeSettings } from '../hooks/useGratitude';
 import { Spinner } from '../components/ui/Spinner';
+import { GoalSettingsSection } from '../components/goals/GoalSettingsSection';
 
 export function Settings() {
   const { settings: querySettings } = useGratitude();
@@ -138,6 +139,8 @@ export function Settings() {
           )}
         </div>
       </section>
+
+      <GoalSettingsSection />
 
       {/* Notification permission hint */}
       {'Notification' in window && Notification.permission === 'denied' && (

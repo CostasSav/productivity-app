@@ -41,6 +41,8 @@ export function useUpdateHabit() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: HABITS_KEY });
+      // Goal activity counts habit logs and goal links.
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
     },
   });
 }
@@ -63,6 +65,8 @@ export function useArchiveHabit() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: HABITS_KEY });
+      // Goal activity counts habit logs and goal links.
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
     },
   });
 }
@@ -90,6 +94,8 @@ export function useReorderHabits() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: HABITS_KEY });
+      // Goal activity counts habit logs and goal links.
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
     },
   });
 }
@@ -134,6 +140,8 @@ export function useLogHabit() {
     onSettled: () => {
       // Streaks depend on both the logs and the habit metadata — sync both.
       queryClient.invalidateQueries({ queryKey: LOGS_KEY });
+      // Goal activity counts habit logs and goal links.
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
     },
   });
 }
@@ -156,6 +164,8 @@ export function useUnlogHabit() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: LOGS_KEY });
+      // Goal activity counts habit logs and goal links.
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
     },
   });
 }
@@ -248,6 +258,8 @@ export function useHabits() {
   const reload = () => {
     queryClient.invalidateQueries({ queryKey: HABITS_KEY });
     queryClient.invalidateQueries({ queryKey: LOGS_KEY });
+      // Goal activity counts habit logs and goal links.
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
   };
 
   return {

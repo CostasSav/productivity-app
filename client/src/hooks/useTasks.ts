@@ -79,6 +79,8 @@ export function useUpdateTask() {
       queryClient.invalidateQueries({ queryKey: TASK_KEY });
       // A task's section may have changed.
       invalidateAllMissingTasks(queryClient);
+      // Completions and goal links feed goal activity.
+      queryClient.invalidateQueries({ queryKey: queryKeys.goalActivity });
     },
   });
 }

@@ -1,18 +1,23 @@
-import { useMemo, useState } from 'react';
-import type { Goal } from '../types';
-import { useGoals, useCreateGoal, useReorderGoals } from '../hooks/useGoals';
+import { useEffect, useMemo, useState } from 'react';
+import type { Goal, GoalActivity } from '../types';
+import { useGoals, useCreateGoal, useReorderGoals, useGoalActivity } from '../hooks/useGoals';
 import { useTasksContext } from '../context/TasksContext';
 import { useSections } from '../hooks/useSections';
 import { useHabits } from '../hooks/useHabits';
 import { usePlanningsList } from '../hooks/usePlannings';
 import { GoalForm } from '../components/goals/GoalForm';
+import { ActivityBars } from '../components/goals/ActivityBars';
+import { AttentionBadge } from '../components/goals/AttentionBadge';
 import { Spinner } from '../components/ui/Spinner';
 import {
-  ACTIVE_GOAL_SOFT_LIMIT, GOAL_STATUS_LABEL, formatGoalDate, linkedItems, milestoneProgress, splitGoals, type LinkedItems,
+  ACTIVE_GOAL_SOFT_LIMIT, GOAL_STATUS_LABEL, formatGoalDate, lastActivityText, linkedItems, milestoneProgress, splitGoals, type LinkedItems,
 } from '../utils/goals';
 
 interface GoalsProps {
   onOpen: (id: number) => void;
+  /** Open the new-goal form at once, preset to this year (from the new-year card on Today). */
+  createYear?: number | null;
+  onCreateHandled?: () => void;
 }
 
 function plural(n: number, word: string) {
@@ -31,8 +36,8 @@ function linkSummary(items: LinkedItems<unknown>): string {
   return parts.length ? parts.join(' · ') : 'Nothing linked yet';
 }
 
-function GoalCard({ goal, items, onOpen, drag }: {
-  goal: Goal; items: LinkedItems<unknown>; onOpen: () => void;
+function GoalCard({ goal, items, activity, today, onOpen, drag }: {
+  goal: Goal; items: LinkedItems<unknown>; activity?: GoalActivity; today?: string; onOpen: () => void;
   drag?: { onDragStart: () => void; onDragOver: () => void; onDrop: () => void; onDragEnd: () => void; isDragging: boolean; isOver: boolean };
 }) {
   const { done, total } = milestoneProgress(goal);
@@ -59,11 +64,13 @@ function GoalCard({ goal, items, onOpen, drag }: {
             {goal.status !== 'active' && (
               <span className="text-xs font-medium text-gray-500 dark:text-zinc-400">{GOAL_STATUS_LABEL[goal.status]}</span>
             )}
+            <AttentionBadge activity={activity} size="xs" />
           </span>
           {goal.why && <span className="block mt-1 text-sm text-gray-600 dark:text-zinc-400 line-clamp-2">{goal.why}</span>}
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-gray-500 dark:text-zinc-400">
             {goal.targetDate && <span className="tabular-nums">By {formatGoalDate(goal.targetDate)}</span>}
             <span>{linkSummary(items)}</span>
+            {!closed && activity && <span>{lastActivityText(activity, today)}</span>}
           </span>
           {total > 0 && (
             <span className="flex items-center gap-2 mt-2.5">
@@ -74,13 +81,20 @@ function GoalCard({ goal, items, onOpen, drag }: {
             </span>
           )}
         </span>
+        {!closed && activity && today && (
+          <span className="hidden sm:block self-end flex-shrink-0 w-[124px]">
+            <ActivityBars weeks={activity.weeks} today={today} color={goal.color} count={12} compact />
+            <span className="block mt-1 text-[11px] text-right text-gray-400 dark:text-zinc-500">12 weeks</span>
+          </span>
+        )}
       </button>
     </li>
   );
 }
 
-export function Goals({ onOpen }: GoalsProps) {
+export function Goals({ onOpen, createYear, onCreateHandled }: GoalsProps) {
   const { goals, isLoading, isError } = useGoals();
+  const { activity, byGoal } = useGoalActivity();
   const { tasks } = useTasksContext();
   const { sections } = useSections();
   const { habits } = useHabits();
@@ -88,6 +102,10 @@ export function Goals({ onOpen }: GoalsProps) {
   const createGoal = useCreateGoal();
   const reorderGoals = useReorderGoals();
   const [creating, setCreating] = useState(false);
+  const [formYear, setFormYear] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (createYear) { setFormYear(createYear); setCreating(true); onCreateHandled?.(); }
+  }, [createYear, onCreateHandled]);
   const [showArchive, setShowArchive] = useState(false);
   const [dragId, setDragId] = useState<number | null>(null);
   const [overId, setOverId] = useState<number | null>(null);
@@ -145,7 +163,7 @@ export function Goals({ onOpen }: GoalsProps) {
       {open.length > 0 && (
         <ul className="space-y-3">
           {open.map(goal => (
-            <GoalCard key={goal.id} goal={goal} items={itemsFor(goal)} onOpen={() => onOpen(goal.id)}
+            <GoalCard key={goal.id} goal={goal} items={itemsFor(goal)} activity={byGoal.get(goal.id)} today={activity?.today} onOpen={() => onOpen(goal.id)}
               drag={open.length > 1 ? {
                 onDragStart: () => setDragId(goal.id),
                 onDragOver: () => { if (goal.id !== dragId) setOverId(goal.id); },
@@ -179,7 +197,7 @@ export function Goals({ onOpen }: GoalsProps) {
       )}
 
       {creating && (
-        <GoalForm activeCount={activeCount} onClose={() => setCreating(false)}
+        <GoalForm activeCount={activeCount} defaultYear={formYear} onClose={() => { setCreating(false); setFormYear(undefined); }}
           onSave={async data => { const goal = await createGoal.mutateAsync(data); if (goal) onOpen(goal.id); }} />
       )}
     </div>

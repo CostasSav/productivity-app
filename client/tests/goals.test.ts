@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { directLinkCount, effectiveGoalId, isOpenGoal, linkedItems, milestoneProgress, splitGoals, tagGoal } from '../src/utils/goals';
+import { attentionText, directLinkCount, effectiveGoalId, isOpenGoal, lastActivityText, lastWeeks, linkedItems, milestoneProgress, newYearGoalYear, relativeDay, splitGoals, tagGoal, weekOf } from '../src/utils/goals';
 import type { Goal, Habit, Section, Task } from '../src/types';
 
 // Synthetic data only.
@@ -67,4 +67,37 @@ test('milestone progress', () => {
     { id: 1, title: 'a', targetDate: null, completedAt: '2026-12-01T00:00:00Z' },
     { id: 2, title: 'b', targetDate: null, completedAt: null },
   ] })), { done: 1, total: 2 });
+});
+
+test('weeks start on Monday; the last N weeks end with this week', () => {
+  assert.equal(weekOf('2026-12-17'), '2026-12-14'); // Thursday
+  assert.equal(weekOf('2026-12-14'), '2026-12-14'); // Monday
+  assert.equal(weekOf('2026-12-20'), '2026-12-14'); // Sunday
+  assert.equal(weekOf('2027-01-01'), '2026-12-28'); // across the year
+  assert.deepEqual(lastWeeks('2026-12-17', 3), ['2026-11-30', '2026-12-07', '2026-12-14']);
+  assert.equal(lastWeeks('2026-12-17', 52).length, 52);
+});
+
+test('last activity reads in plain words', () => {
+  const today = '2026-12-17';
+  assert.equal(relativeDay('2026-12-17', today), 'today');
+  assert.equal(relativeDay('2026-12-16', today), 'yesterday');
+  assert.equal(relativeDay('2026-12-07', today), '10 days ago');
+  assert.equal(relativeDay('2026-11-26', today), '3 weeks ago');
+  assert.equal(relativeDay('2026-08-01', today), '4 months ago');
+  assert.equal(lastActivityText({ lastActivityDay: null }, today), 'No activity yet');
+  assert.equal(lastActivityText({ lastActivityDay: '2026-12-16' }, today), 'Last activity yesterday');
+  assert.equal(attentionText({ attention: 'ok', daysQuiet: 3 }), null);
+  assert.equal(attentionText({ attention: 'quiet', daysQuiet: 18 }), 'Quiet for 18 days');
+  assert.equal(attentionText({ attention: 'neglected', daysQuiet: 40 }), 'Neglected for 40 days');
+});
+
+test('new-year card window: 20 December to 15 January', () => {
+  assert.equal(newYearGoalYear(new Date(2026, 11, 19)), null);
+  assert.equal(newYearGoalYear(new Date(2026, 11, 20)), 2027);
+  assert.equal(newYearGoalYear(new Date(2026, 11, 31)), 2027);
+  assert.equal(newYearGoalYear(new Date(2027, 0, 1)), 2027);
+  assert.equal(newYearGoalYear(new Date(2027, 0, 15)), 2027);
+  assert.equal(newYearGoalYear(new Date(2027, 0, 16)), null);
+  assert.equal(newYearGoalYear(new Date(2027, 5, 1)), null);
 });

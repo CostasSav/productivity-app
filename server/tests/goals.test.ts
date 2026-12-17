@@ -197,3 +197,90 @@ test('tasks record when they were completed; reopening clears it; a repeat start
   assert.ok(result.task.completed_at); assert.equal(result.nextTask.completed_at,null);
   assert.equal(result.nextTask.goal_id,goal.id);
 `));
+
+// ── Phase 2: activity and quiet flags ─────────────────────────────────────────
+
+const dayOf = (value: unknown) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null);
+function activityFixture(): g.ActivityData {
+  const data: g.ActivityData = {
+    ...fixture(),
+    sections: [{ id: 1, goal_id: 1 }, { id: 2, goal_id: null }],
+    habits: [{ id: 1, goalId: 1 }, { id: 2, goalId: null }],
+    habitLogs: [],
+    tasks: [],
+  };
+  g.createGoal(data, { title: 'Robotics' }, '2026-11-01T10:00:00.000Z');
+  return data;
+}
+
+test('weekOf: the Monday of the week', () => {
+  assert.equal(g.weekOf('2026-12-17'), '2026-12-14'); // Thursday
+  assert.equal(g.weekOf('2026-12-14'), '2026-12-14'); // Monday
+  assert.equal(g.weekOf('2026-12-20'), '2026-12-14'); // Sunday
+  assert.equal(g.weekOf('2027-01-01'), '2026-12-28');
+});
+
+test('activity: done tasks (own goal or section goal), habit logs and milestones count', () => {
+  const data = activityFixture();
+  data.tasks.push(
+    { id: 1, status: 'done', updated_at: AT, goal_id: 1, completed_at: '2026-12-01T09:00:00.000Z' },
+    { id: 2, status: 'done', updated_at: AT, goal_id: null, section_id: 1, completed_at: '2026-12-02T09:00:00.000Z' } as g.GoalData['tasks'][number],
+    // Own goal wins over the section's; not done; no date; other section.
+    { id: 3, status: 'done', updated_at: AT, goal_id: 99, section_id: 1, completed_at: '2026-12-03T09:00:00.000Z' } as g.GoalData['tasks'][number],
+    { id: 4, status: 'todo', updated_at: AT, goal_id: 1, completed_at: null },
+    { id: 5, status: 'done', updated_at: AT, goal_id: null, section_id: 2, completed_at: '2026-12-03T09:00:00.000Z' } as g.GoalData['tasks'][number],
+  );
+  data.habitLogs.push({ habitId: 1, completedAt: '2026-12-10T12:00:00' }, { habitId: 2, completedAt: '2026-12-10T12:00:00' });
+  g.addMilestone(data, 1, { title: 'First robot' }, AT);
+  g.updateMilestone(data, 1, 1, { done: true }, '2026-12-15T08:00:00.000Z');
+
+  const [a] = g.goalActivity(data, '2026-12-17', dayOf);
+  assert.deepEqual(a.counts, { tasks: 2, habits: 1, milestones: 1 });
+  assert.deepEqual(a.weeks, { '2026-11-30': 2, '2026-12-07': 1, '2026-12-14': 1 });
+  assert.equal(a.lastActivityDay, '2026-12-15');
+  assert.equal(a.daysQuiet, 2);
+  assert.equal(a.attention, 'ok');
+});
+
+test('quiet flags: 14 days amber, 30 red, counted from activity or from when the goal was set or resumed', () => {
+  const data = activityFixture();
+  // No activity yet: counted from creation (2026-11-01).
+  assert.equal(g.goalActivity(data, '2026-11-10', dayOf)[0].attention, 'ok');
+  assert.equal(g.goalActivity(data, '2026-11-15', dayOf)[0].attention, 'quiet');
+  const late = g.goalActivity(data, '2026-12-01', dayOf)[0];
+  assert.equal(late.attention, 'neglected');
+  assert.equal(late.daysQuiet, 30);
+  assert.equal(late.lastActivityDay, null);
+  // Paused goals are never flagged; resuming restarts the count.
+  g.updateGoal(data, 1, { status: 'paused' }, '2026-12-01T10:00:00.000Z');
+  assert.equal(g.goalActivity(data, '2026-12-20', dayOf)[0].attention, null);
+  g.updateGoal(data, 1, { status: 'active' }, '2026-12-20T10:00:00.000Z');
+  assert.equal(g.goalActivity(data, '2026-12-21', dayOf)[0].daysQuiet, 1);
+  // Custom thresholds.
+  data.goalSettings = { quietDays: 3, neglectedDays: 5 };
+  assert.equal(g.goalActivity(data, '2026-12-24', dayOf)[0].attention, 'quiet');
+  assert.equal(g.goalActivity(data, '2026-12-25', dayOf)[0].attention, 'neglected');
+});
+
+test('settings: whole days, neglected after quiet', () => {
+  const data: { goalSettings?: g.GoalSettings } = {};
+  g.backfillGoalSettings(data);
+  assert.deepEqual(data.goalSettings, { quietDays: 14, neglectedDays: 30 });
+  assert.deepEqual(g.updateGoalSettings(data, { quietDays: 7 }), { quietDays: 7, neglectedDays: 30 });
+  fails(() => g.updateGoalSettings(data, { neglectedDays: 7 }), 400);
+  fails(() => g.updateGoalSettings(data, { quietDays: 0 }), 400);
+  fails(() => g.updateGoalSettings(data, { quietDays: 2.5 }), 400);
+  assert.deepEqual(data.goalSettings, { quietDays: 7, neglectedDays: 30 });
+});
+
+test('activity through the real database: completion and habit log land in this week', t => databaseCase(t, `
+  const goal=db.createGoal({title:'Robotics'});
+  const a=task({goal_id:goal.id}); db.updateTask(a.id,{status:'done'});
+  const h=habit({goalId:goal.id}); db.createHabitLog({habitId:h.id,completedAt:new Date().toISOString(),note:null});
+  const result=db.getGoalActivity();
+  const entry=result.goals.find(x=>x.goalId===goal.id);
+  assert.deepEqual(entry.counts,{tasks:1,habits:1,milestones:0});
+  assert.equal(entry.lastActivityDay,result.today); assert.equal(entry.attention,'ok');
+  assert.deepEqual(result.settings,{quietDays:14,neglectedDays:30});
+  assert.deepEqual(db.updateGoalSettings({quietDays:10}),{quietDays:10,neglectedDays:30});
+`));

@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react';
-import type { Goal, GoalStatus, Habit, PlanningSummary, Section, Task } from '../types';
+import type { Goal, GoalActivity, GoalStatus, Habit, PlanningSummary, Section, Task } from '../types';
 import {
-  useGoals, useUpdateGoal, useDeleteGoal, useAddMilestone, useUpdateMilestone, useDeleteMilestone, useReorderMilestones,
+  useGoals, useGoalActivity, useUpdateGoal, useDeleteGoal, useAddMilestone, useUpdateMilestone, useDeleteMilestone, useReorderMilestones,
 } from '../hooks/useGoals';
 import { useTasksContext } from '../context/TasksContext';
 import { useSections } from '../hooks/useSections';
 import { useHabits } from '../hooks/useHabits';
 import { usePlanningsList, useUpdatePlanning } from '../hooks/usePlannings';
 import { GoalForm } from '../components/goals/GoalForm';
+import { ActivityBars } from '../components/goals/ActivityBars';
+import { AttentionBadge } from '../components/goals/AttentionBadge';
 import { TaskForm } from '../components/tasks/TaskForm';
 import { SectionBadge } from '../components/sections/SectionBadge';
 import { Modal } from '../components/ui/Modal';
 import { Spinner } from '../components/ui/Spinner';
-import { GOAL_STATUS_LABEL, directLinkCount, formatGoalDate, linkedItems } from '../utils/goals';
+import { GOAL_STATUS_LABEL, directLinkCount, formatGoalDate, lastActivityText, linkedItems } from '../utils/goals';
 
 interface GoalDetailProps {
   id: number;
@@ -181,8 +183,31 @@ function TaskRow({ task, sectionsById, onToggle, onUnlink }: {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
+const countText = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** A year of weekly activity, so progress is visible even when no milestone has moved. */
+function Activity({ goal, activity, today }: { goal: Goal; activity?: GoalActivity; today?: string }) {
+  if (!activity || !today) return null;
+  const { tasks, habits, milestones } = activity.counts;
+  return (
+    <section className={`${card} p-4 sm:p-5`} aria-labelledby="activity-title">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 id="activity-title" className={h2}>Activity</h2>
+        <span className={subtle}>{lastActivityText(activity, today)}</span>
+      </div>
+      <p className={`${subtle} mt-1 tabular-nums`}>
+        {countText(tasks, 'task', 'tasks')} done · {countText(habits, 'habit check-in', 'habit check-ins')} · {countText(milestones, 'milestone', 'milestones')} reached
+      </p>
+      <div className="mt-8">
+        <ActivityBars weeks={activity.weeks} today={today} color={goal.color} count={52} />
+      </div>
+    </section>
+  );
+}
+
 export function GoalDetail({ id, onBack, onOpenSection, onOpenPlanning }: GoalDetailProps) {
   const { goals, isLoading } = useGoals();
+  const { activity: activityData, byGoal } = useGoalActivity();
   const goal = goals.find(g => g.id === id);
   const { tasks, createTask, updateTask } = useTasksContext();
   const { sections, createSection, updateSection } = useSections();
@@ -250,6 +275,12 @@ export function GoalDetail({ id, onBack, onOpenSection, onOpenPlanning }: GoalDe
           <p className={`${subtle} mt-1 tabular-nums`}>
             {goal.year}{goal.targetDate && ` · Target ${formatGoalDate(goal.targetDate)}`}
           </p>
+          {byGoal.get(goal.id)?.attention && byGoal.get(goal.id)?.attention !== 'ok' && (
+            <p className="mt-2 flex flex-wrap items-center gap-2">
+              <AttentionBadge activity={byGoal.get(goal.id)} />
+              <span className={subtle}>Nothing done on this goal lately. Pick one small step below.</span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <label className="sr-only" htmlFor="goal-status">Status</label>
@@ -277,6 +308,8 @@ export function GoalDetail({ id, onBack, onOpenSection, onOpenPlanning }: GoalDe
           </>
         )}
       </section>
+
+      <Activity goal={goal} activity={byGoal.get(goal.id)} today={activityData?.today} />
 
       <Milestones goal={goal} />
 

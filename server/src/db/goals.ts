@@ -230,3 +230,102 @@ export function reorderMilestones(data: GoalData, goalId: number, body: Record<s
   goal.updatedAt = at;
   return goal;
 }
+
+// ── Activity (Phase 2) ────────────────────────────────────────────────────────
+// Activity is evidence of progress: a linked task marked done, a linked habit
+// logged, a milestone ticked. Reviews and edits never count.
+
+export interface GoalSettings {
+  quietDays: number;      // no activity for this long: the goal is "quiet" (amber)
+  neglectedDays: number;  // ...and for this long: "neglected" (red)
+}
+export const DEFAULT_GOAL_SETTINGS: GoalSettings = { quietDays: 14, neglectedDays: 30 };
+
+export type GoalAttention = 'ok' | 'quiet' | 'neglected';
+
+export interface GoalActivity {
+  goalId: number;
+  /** Calendar day (in the app's time zone) of the latest activity, or null. */
+  lastActivityDay: string | null;
+  /** Days since the latest activity, or since the goal was set or resumed if later. */
+  daysQuiet: number;
+  /** Only active goals are flagged; null otherwise. */
+  attention: GoalAttention | null;
+  counts: { tasks: number; habits: number; milestones: number };
+  /** Activity count per week, keyed by the week's Monday (YYYY-MM-DD); weeks without activity are left out. */
+  weeks: Record<string, number>;
+}
+
+export interface ActivityData extends GoalData {
+  habitLogs: { habitId: number; completedAt: string }[];
+  goalSettings?: GoalSettings;
+}
+
+export function backfillGoalSettings(raw: { goalSettings?: GoalSettings }): void {
+  raw.goalSettings ??= { ...DEFAULT_GOAL_SETTINGS };
+}
+
+/** { quietDays?, neglectedDays? }: whole days, 1-365, neglected after quiet. */
+export function updateGoalSettings(data: { goalSettings?: GoalSettings }, body: Record<string, unknown>): GoalSettings {
+  const days = (value: unknown, field: string) =>
+    typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 365 ? value : bad(`${field} must be a whole number of days from 1 to 365`);
+  const next = { ...(data.goalSettings ?? DEFAULT_GOAL_SETTINGS) };
+  if (body.quietDays !== undefined) next.quietDays = days(body.quietDays, 'quietDays');
+  if (body.neglectedDays !== undefined) next.neglectedDays = days(body.neglectedDays, 'neglectedDays');
+  if (next.neglectedDays <= next.quietDays) bad(`"Neglected" (${next.neglectedDays} days) must be longer than "Quiet" (${next.quietDays} days)`);
+  data.goalSettings = next;
+  return next;
+}
+
+const DAY_MS = 86400000;
+const dayNumber = (day: string) => Date.parse(day + 'T00:00:00Z') / DAY_MS;
+
+/** The Monday of a YYYY-MM-DD day. */
+export function weekOf(day: string): string {
+  const d = new Date(day + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Activity of every goal, as of `today`. `dayOf` turns a stored timestamp into its
+ * calendar day in the app's time zone (null when unreadable, which is then skipped).
+ * A task counts for its own goal, else its section's (the current links).
+ */
+export function goalActivity(data: ActivityData, today: string, dayOf: (value: unknown) => string | null): GoalActivity[] {
+  const settings = data.goalSettings ?? DEFAULT_GOAL_SETTINGS;
+  const result = new Map<number, GoalActivity>();
+  for (const g of data.goals) {
+    result.set(g.id, { goalId: g.id, lastActivityDay: null, daysQuiet: 0, attention: null, counts: { tasks: 0, habits: 0, milestones: 0 }, weeks: {} });
+  }
+  const record = (goalId: number | null | undefined, value: unknown, kind: keyof GoalActivity['counts']) => {
+    const entry = goalId != null ? result.get(goalId) : undefined;
+    const day = entry && dayOf(value);
+    if (!entry || !day || day > today) return;
+    entry.counts[kind] += 1;
+    const week = weekOf(day);
+    entry.weeks[week] = (entry.weeks[week] ?? 0) + 1;
+    if (!entry.lastActivityDay || day > entry.lastActivityDay) entry.lastActivityDay = day;
+  };
+
+  const sectionGoal = new Map(data.sections.map(s => [s.id, s.goal_id ?? null]));
+  for (const t of data.tasks as (GoalData['tasks'][number] & { section_id?: number | null })[]) {
+    if (t.status !== 'done' || !t.completed_at) continue;
+    record(t.goal_id ?? (t.section_id != null ? sectionGoal.get(t.section_id) : null), t.completed_at, 'tasks');
+  }
+  const habitGoal = new Map(data.habits.map(h => [h.id, h.goalId ?? null]));
+  for (const log of data.habitLogs) record(habitGoal.get(log.habitId), log.completedAt, 'habits');
+  for (const g of data.goals) for (const m of g.milestones) if (m.completedAt) record(g.id, m.completedAt, 'milestones');
+
+  for (const g of data.goals) {
+    const entry = result.get(g.id)!;
+    // A new or just-resumed goal starts its quiet count then, not at its last activity.
+    const since = [entry.lastActivityDay, dayOf(g.createdAt), g.status === 'active' ? dayOf(g.statusChangedAt) : null]
+      .filter((d): d is string => !!d && d <= today).sort().at(-1) ?? today;
+    entry.daysQuiet = Math.max(0, Math.round(dayNumber(today) - dayNumber(since)));
+    entry.attention = g.status !== 'active' ? null
+      : entry.daysQuiet >= settings.neglectedDays ? 'neglected'
+      : entry.daysQuiet >= settings.quietDays ? 'quiet' : 'ok';
+  }
+  return [...result.values()];
+}

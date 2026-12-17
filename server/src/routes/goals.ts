@@ -18,7 +18,19 @@ router.post('/', (req, res) => {
   res.status(201).json(db.createGoal(body(req)));
 });
 
-// Must be before /:id so "order" is not read as an id.
+// Fixed paths must come before /:id so they are not read as an id.
+router.get('/activity', (_req, res) => {
+  res.json(db.getGoalActivity());
+});
+
+router.get('/settings', (_req, res) => {
+  res.json(db.getGoalSettings());
+});
+
+router.put('/settings', (req, res) => {
+  res.json(db.updateGoalSettings(body(req)));
+});
+
 router.put('/order', (req, res) => {
   db.reorderGoals(body(req));
   res.status(204).send();
