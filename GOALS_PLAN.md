@@ -67,9 +67,12 @@ Reviews and edits are not activity.
    - Achieved / Extend the date / Drop / Decide later, for goals past their target date.
 
    Everything is saved at once (`POST /api/goals/review`, or `/review/skip`), and nothing changes if any answer is invalid. Each finished review is stored with each goal's activity that week (`GET /api/goals/reviews`). The goal page shows these answers as "Weekly check-ins": a trend of the last 12, then the journal, newest first. Writing a review is not activity.
-4. **Scriptable widget.** `MyWorkspaceGoals`, read-only, through a new `GET /api/widgets/goals` with the existing read token:
-   - medium size shows 3 goals, large shows 5, most neglected first;
-   - small shows "N goals need attention".
+4. **Scriptable widget** — done on `feature/goals`, 2026-12-17. `scriptable/MyWorkspaceGoals.js`, read-only, through `GET /api/widgets/goals` with the existing read token (no new credential):
+   - small: "N need attention" (red/amber, or "All moving ✓"), number of active goals, "Weekly review due";
+   - medium: the 3 most neglected goals with status in words ("⚠ Neglected 98d", "◷ Quiet 20d", "Active 2d ago"), review-due flag in the header;
+   - large: 5 goals, each with its next milestone.
+
+   The endpoint never sends a goal's why, description or review answers. Contract in `WIDGET_API_SETUP.md`, install steps in `scriptable/SCRIPTABLE_SETUP.md`.
 
 ## Later: AI Coach
 

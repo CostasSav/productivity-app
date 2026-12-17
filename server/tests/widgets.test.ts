@@ -11,6 +11,9 @@ import { hashPassword } from '../src/auth/password';
 import { readWidgetConfig } from '../src/widgets/config';
 import { buildWidgetSnapshot, type WidgetData } from '../src/widgets/snapshot';
 import type { Task, Habit, HabitLog } from '../src/types';
+import { buildGoalsWidgetSnapshot } from '../src/widgets/goalsSnapshot';
+import type { ReviewData } from '../src/db/goalReviews';
+import * as goals from '../src/db/goals';
 
 // Fixed synthetic value only; the operator generator is NEVER executed by tests.
 const token = 'a'.repeat(43);
@@ -23,11 +26,11 @@ const log = (habitId: number, completedAt: string): HabitLog => ({ id: 1, habitI
 const empty = (): WidgetData => ({ tasks: [], habits: [], habitLogs: [] });
 const snapshot = (data: WidgetData, now = instant) => buildWidgetSnapshot(data, 'Europe/Paris', now);
 
-async function fixture(t: TestContext, config = readWidgetConfig(env), read = empty) {
+async function fixture(t: TestContext, config = readWidgetConfig(env), read = empty, readGoals?: () => ReviewData) {
   const directory = mkdtempSync(path.join(tmpdir(), 'workspace-widget-tests-'));
   const app = createApiApp({ passwordHash: await hashPassword('synthetic-test-password'), sessionSecret: 'cd'.repeat(32),
     sessionDir: directory, secure: true, origins: ['https://workspace.test'], trustProxy: false,
-    sessionTtlMs: 86400000, legacyExpiresAt: 0 }, { config, read, now: () => instant });
+    sessionTtlMs: 86400000, legacyExpiresAt: 0 }, { config, read, readGoals, now: () => instant });
   for (const route of ['/tasks', '/habits', '/notes', '/ai', '/future']) app.get('/api' + route, (_req, res) => res.json({ private: true }));
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -188,4 +191,76 @@ test('actual database widget read preserves file bytes and directory contents', 
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(filename, 'utf8'), original);
   assert.deepEqual(readdirSync(directory), ['db.json']);
+});
+
+// ── Goals widget (Goals Phase 4) ─────────────────────────────────────────────
+// instant is Tuesday 2026-10-13 in Paris.
+
+function goalsData(): ReviewData {
+  const data: ReviewData = { goals: [], _goalSeq: 0, tasks: [], sections: [], habits: [], plannings: [], habitLogs: [], goalReviews: [], _goalReviewSeq: 0 };
+  goals.backfillGoalSettings(data);
+  const at = (day: string) => day + 'T10:00:00.000Z';
+  // Recent: done task 2 days ago. Quiet: last activity 20 days ago. Neglected: nothing since set 60 days ago.
+  goals.createGoal(data, { title: 'Recent goal', why: 'PRIVATE WHY', description: 'PRIVATE DESCRIPTION', icon: '🤖', color: '#F97316' }, at('2026-09-01'));
+  goals.createGoal(data, { title: 'Quiet goal', icon: '🏃' }, at('2026-09-01'));
+  goals.createGoal(data, { title: 'Neglected goal' }, at('2026-08-14'));
+  goals.createGoal(data, { title: 'Paused goal', status: 'paused' }, at('2026-01-01'));
+  data.tasks.push({ id: 1, status: 'done', updated_at: at('2026-10-11'), goal_id: 1, completed_at: at('2026-10-11') });
+  data.tasks.push({ id: 2, status: 'done', updated_at: at('2026-09-23'), goal_id: 2, completed_at: at('2026-09-23') });
+  goals.addMilestone(data, 1, { title: 'First robot' }, at('2026-09-02'));
+  goals.addMilestone(data, 1, { title: 'Learn ROS\nbasics' }, at('2026-09-02'));
+  goals.updateMilestone(data, 1, 1, { done: true }, at('2026-09-20'));
+  return data;
+}
+
+test('goals widget: active goals only, most neglected first, counts, next milestone and no private text', () => {
+  const data = goalsData();
+  const before = JSON.stringify(data);
+  const s = buildGoalsWidgetSnapshot(data, 'Europe/Paris', instant);
+  assert.equal(JSON.stringify(data), before);
+  assert.equal(s.schemaVersion, 1); assert.equal(s.date, '2026-10-13');
+  assert.equal(s.total, 3); assert.equal(s.needAttention, 2); assert.equal(s.truncated, false);
+  assert.equal(s.reviewDue, true); // due since Sunday 11 October, no review yet
+  assert.deepEqual(s.items.map(i => [i.title, i.attention, i.daysQuiet]), [
+    ['Neglected goal', 'neglected', 60], ['Quiet goal', 'quiet', 20], ['Recent goal', 'ok', 2],
+  ]);
+  const recent = s.items[2];
+  assert.deepEqual(recent, { id: 1, title: 'Recent goal', icon: '🤖', color: '#f97316', attention: 'ok', daysQuiet: 2,
+    lastActivityDay: '2026-10-11', recent: 1, nextMilestone: 'Learn ROS basics', milestones: { done: 1, total: 2 } });
+  assert.ok(!/PRIVATE/.test(JSON.stringify(s)));
+  // A finished review clears the flag.
+  data.goalReviews.push({ id: 1, dueDay: '2026-10-11', at: '2026-10-12T18:00:00.000Z', skipped: true, entries: [] });
+  assert.equal(buildGoalsWidgetSnapshot(data, 'Europe/Paris', instant).reviewDue, false);
+});
+
+test('goals widget: at most five items with full counts; bounded text; malformed colour replaced', () => {
+  const data = goalsData();
+  for (let i = 0; i < 6; i++) goals.createGoal(data, { title: 'Extra ' + i }, '2026-10-12T10:00:00.000Z');
+  data.goals[1].title = 'T'.repeat(200);
+  data.goals[1].color = 'red';
+  const s = buildGoalsWidgetSnapshot(data, 'Europe/Paris', instant);
+  assert.equal(s.total, 9); assert.equal(s.items.length, 5); assert.equal(s.truncated, true);
+  const quiet = s.items.find(i => i.id === 2)!;
+  assert.equal(quiet.title.length, 120); assert.equal(quiet.color, '#14b8a6');
+  // No active goal: empty, not due.
+  for (const g of data.goals) g.status = 'achieved';
+  const none = buildGoalsWidgetSnapshot(data, 'Europe/Paris', instant);
+  assert.deepEqual([none.total, none.needAttention, none.reviewDue, none.items.length], [0, 0, false, 0]);
+});
+
+test('goals widget route: read bearer only, GET only, no-store, sanitized failure, absent when not wired', async t => {
+  const f = await fixture(t, readWidgetConfig(env), empty, goalsData);
+  const ok = await f.call('/api/widgets/goals');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('cache-control'), 'no-store');
+  assert.equal((await ok.json()).total, 3);
+  assert.equal((await f.call('/api/widgets/goals', null)).status, 401);
+  assert.equal((await f.call('/api/widgets/goals', 'Bearer ' + 'b'.repeat(43))).status, 401);
+  assert.equal((await f.call('/api/widgets/goals', `Bearer ${token}`, 'POST')).status, 403);
+  const broken = await fixture(t, readWidgetConfig(env), empty, () => { throw new Error('secret detail'); });
+  const failure = await broken.call('/api/widgets/goals');
+  assert.equal(failure.status, 503);
+  assert.ok(!(await failure.text()).includes('secret'));
+  const without = await fixture(t);
+  assert.equal((await without.call('/api/widgets/goals')).status, 404);
 });

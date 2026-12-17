@@ -86,6 +86,14 @@ Both cohorts have `total`, `completed`, `remaining`, `progress` (fraction 0..1 r
 
 Calendar labels YYYY-MM-DD are interpreted directly. Timestamp inputs require ISO date/time with Z or explicit numeric offset, then convert using WIDGET_TIME_ZONE. Invalid/missing/offsetless timestamps are ignored. Server-local timezone is never used; Monday arithmetic operates on calendar labels, so DST and midnight transitions are deterministic. Changing WIDGET_TIME_ZONE changes which day a timestamp belongs to. This configured zone can differ from a traveling browser's device zone.
 
+## Goals snapshot (`GET /api/widgets/goals`, schemaVersion 1)
+
+Same read credential, rate limit, GET-only rule and no-store headers as `/today`; no new variable or token is needed. Failures return the same sanitized 401/403/429/503 bodies.
+
+Top-level fields: `schemaVersion`, `date`, `timeZone`, `generatedAt`, `total` (active goals), `needAttention` (active goals flagged quiet or neglected), `reviewDue` (this week's goal review is due and not yet finished or skipped), `truncated`, `items`.
+
+`items` lists at most 5 active goals, most neglected first: neglected, then quiet, then the rest, each by days quiet (longest first), then the user's goal order. Each item has `id`, `title` (≤120), `icon` (≤16), `color` (`#rrggbb`, invalid values replaced), `attention` (`ok`, `quiet`, `neglected`), `daysQuiet`, `lastActivityDay` (YYYY-MM-DD or null), `recent` (things done in the last 7 days), `nextMilestone` (≤120 or null) and `milestones` (`done`, `total`). Activity and the quiet/neglected thresholds are exactly those of the app (`GOALS_PLAN.md`), computed in WIDGET_TIME_ZONE. A goal's "why", description and review answers are never included.
+
 ## Database and verification
 
 The widget reads tasks/habits/logs in one existing `load()` call via `db.getWidgetData()`. Existing legacy defaults may be applied to the in-memory copy, but no save, migration flush, stale-pin cleanup, session write, AI call or record mutation is invoked by a widget request. Normal application startup behavior is unchanged. The existing single-writer JSON-store constraints remain; reading/parsing still scales with database size even though the response is capped. Invalid record IDs/statuses/priorities and invalid schedules are excluded; this API does not repair historical data.

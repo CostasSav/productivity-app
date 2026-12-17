@@ -1,6 +1,16 @@
 # My Workspace widgets and actions for Scriptable
 
-Four standalone scripts run directly on iPhone. No build, Mac or native development tools are needed. The Tasks and Habits widgets keep their existing layout, colors, counts and read-only GET behavior. Completion is performed only by the separate action script after confirmation.
+Five standalone scripts run directly on iPhone. No build, Mac or native development tools are needed. The Tasks and Habits widgets keep their existing layout, colors, counts and read-only GET behavior. Completion is performed only by the separate action script after confirmation.
+
+## Goals widget (`MyWorkspaceGoals.js`)
+
+A read-only widget that keeps long-term goals in sight. It uses the **same read token** as Tasks and Habits (nothing new to set up in Setup or on Railway), and `GET /api/widgets/goals`, which needs the backend from the `feature/goals` branch to be deployed first (until then it shows "Goals widget API not found. Update the server.").
+
+- **Small:** how many goals need attention (red if any is neglected, amber if only quiet, "All moving ✓" otherwise), the number of active goals, and "Weekly review due" when it is.
+- **Medium:** the 3 most neglected active goals, each with its icon, title and status in words: "⚠ Neglected 98d", "◷ Quiet 20d", or "Active 2d ago". "Weekly review due" in the header when due.
+- **Large:** 5 goals, each with its next milestone underneath.
+
+Rows have no actions; the widget never writes. Taps open `WEBSITE_URL` when it is set (same rules as below). Install it like the others: paste the complete source into a Scriptable script named exactly **MyWorkspaceGoals**, then add a Scriptable widget of any size with that script and an empty Parameter. Goal titles and milestone names appear on the Home Screen; the "why", descriptions and review notes never leave the server through this endpoint.
 
 ## Install or update
 
@@ -52,10 +62,10 @@ To remove only write access on this phone: Setup → **Remove action token** →
 From Windows at the repository root:
 
 ```powershell
-node --test scriptable/tests/widgets.test.mjs scriptable/tests/actions.test.mjs
+node --test scriptable/tests/widgets.test.mjs scriptable/tests/actions.test.mjs scriptable/tests/goals.test.mjs
 ```
 
-53 synthetic tests pass, including full-script JavaScript syntax (Scriptable top-level await), unchanged layouts, both desired states and HTTP methods, secure setup/removal/cancellation, token separation, privacy-safe URLs, stale state before/after confirmation, malformed parameters, auth/conflict/network errors and already-applied responses. Regression tests execute the actual widget scripts, decode their generated URLs into query parameters, and run the actual action script. The Request mock returns a copied headers dictionary to detect lost nested header mutations. The mock runtime cannot make HTTP requests and is not an iOS rendering simulator. No production data or credentials were accessed. No frontend/backend rebuild is needed for these standalone scripts.
+65 synthetic tests pass (12 of them for the Goals widget: sizes, status wording, overflow, read-only rows, credential, HTTP and schema failures), including full-script JavaScript syntax (Scriptable top-level await), unchanged layouts, both desired states and HTTP methods, secure setup/removal/cancellation, token separation, privacy-safe URLs, stale state before/after confirmation, malformed parameters, auth/conflict/network errors and already-applied responses. Regression tests execute the actual widget scripts, decode their generated URLs into query parameters, and run the actual action script. The Request mock returns a copied headers dictionary to detect lost nested header mutations. The mock runtime cannot make HTTP requests and is not an iOS rendering simulator. No production data or credentials were accessed. No frontend/backend rebuild is needed for these standalone scripts.
 
 If an earlier action script shows "Action request rejected. Update your Scriptable scripts.", that message indicates an HTTP 400 response, not local URL validation or cancelled confirmation. Replace **MyWorkspaceAction** with the updated source: it assigns the complete headers dictionary (including Content-Type) in one operation instead of mutating a value read from a native property. Existing Tasks/Habits links and Keychain entries need no replacement. The updated script distinguishes invalid links, cancellation, authentication, request rejection and server errors. Native iPhone behavior still needs on-device verification; no production response was inspected during this fix.
 

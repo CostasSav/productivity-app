@@ -376,6 +376,10 @@ export function prepareDatabase() {
 
 export const db = {
   // One consistent read; no migration flush, pin cleanup or persistence.
+  /** Read-only view for the goals widget; the snapshot builder picks the few fields it shows. */
+  getGoalsWidgetData(): goalReviews.ReviewData {
+    return load();
+  },
   getWidgetData(): Pick<DbData, 'tasks' | 'habits' | 'habitLogs'> {
     const { tasks, habits, habitLogs } = load();
     return { tasks, habits, habitLogs };

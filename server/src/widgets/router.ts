@@ -4,9 +4,13 @@ import { createActionRouter } from './actions';
 import rateLimit from 'express-rate-limit';
 import type { WidgetConfig } from './config';
 import { buildWidgetSnapshot, type WidgetData } from './snapshot';
+import { buildGoalsWidgetSnapshot } from './goalsSnapshot';
+import type { ReviewData } from '../db/goalReviews';
 
 export interface WidgetOptions {
   config: WidgetConfig | null; read: () => WidgetData; now?: () => Date;
+  /** Goals, their activity and reviews, for GET /goals. Absent: that route is not found. */
+  readGoals?: () => ReviewData;
   actionConfig?: WidgetConfig | null;
   complete?: (kind: 'tasks' | 'habits', id: number, date: string, completed: boolean, zone: string, instant: Date, expectedUpdatedAt?: string) => unknown;
 }
@@ -30,6 +34,11 @@ export function createWidgetRouter(options: WidgetOptions) {
   });
   router.get('/today', (_req, res) => {
     try { res.json(buildWidgetSnapshot(options.read(), options.config!.timeZone, now())); }
+    catch { res.status(503).json({ error: 'Widget data unavailable. Try again later.' }); }
+  });
+  router.get('/goals', (_req, res) => {
+    if (!options.readGoals) { res.status(404).json({ error: 'Not found' }); return; }
+    try { res.json(buildGoalsWidgetSnapshot(options.readGoals(), options.config!.timeZone, now())); }
     catch { res.status(503).json({ error: 'Widget data unavailable. Try again later.' }); }
   });
   // Never fall through into the browser-authenticated API namespace.

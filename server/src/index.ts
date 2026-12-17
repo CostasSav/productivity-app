@@ -24,7 +24,7 @@ import { createCalendarRouter } from './calendar/router';
 
 // Validate authentication before any startup database work.
 const authConfig = readAuthConfig();
-const app = createApiApp(authConfig, { config: readWidgetConfig(), read: () => db.getWidgetData(),
+const app = createApiApp(authConfig, { config: readWidgetConfig(), read: () => db.getWidgetData(), readGoals: () => db.getGoalsWidgetData(),
   actionConfig: readWidgetActionConfig(), complete: (...args) => db.widgetCompletion(...args) });
 
 prepareDatabase();

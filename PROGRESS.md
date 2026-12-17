@@ -3,8 +3,8 @@ project: productivity-app
 path: TestClaudeCode
 type: web app (React client + Node server, PWA)
 status: active
-phase: "Goals feature (GOALS_PLAN.md): Phases 1–3 done on branch feature/goals"
-next_step: "Try Goals on the phone with real data, merge feature/goals and deploy server + client together; then Goals Phase 4 (Scriptable widget)"
+phase: "Goals feature (GOALS_PLAN.md): Phases 1–4 done on branch feature/goals"
+next_step: "Try Goals on the phone with real data, merge feature/goals and deploy server + client together; then install MyWorkspaceGoals in Scriptable and check it on the phone"
 blocked_on: ""
 repo: https://github.com/CostasSav/productivity-app
 updated: 2026-12-17
@@ -26,13 +26,15 @@ The folder is still called `TestClaudeCode`; this is the live repo.
 - Goals Phase 1 (branch `feature/goals`): long-term goals with why, milestones, status and archive, linked to sections, tasks, habits and plannings (see `GOALS_PLAN.md`)
 - Goals Phase 2 (branch `feature/goals`): Goals strip on Today, Quiet/Neglected flags with thresholds in Settings, weekly activity bars, new-year goals card
 - Goals Phase 3 (branch `feature/goals`): weekly review on Today (check, what moved, next step as a task, pause/drop, overdue targets) and the goal journal with a check-in trend
+- Goals Phase 4 (branch `feature/goals`): read-only Scriptable Goals widget (`MyWorkspaceGoals.js`, `GET /api/widgets/goals`)
 
 ## Next
-- Goals Phase 4 (`GOALS_PLAN.md`): Scriptable widget
+- Later for goals: AI Coach (`GOALS_PLAN.md`, needs its own design)
 - Dialogs on phones sit under the menu button and the floating button (shared `Modal` is z-40); worth a small fix
 - Link with SecondBrain (vault ↔ app sync, see `SecondBrain/PROGRESS.md`)
 
 ## Log
+- 2026-12-17 — Goals Phase 4 on `feature/goals`: `GET /api/widgets/goals` (read token, GET-only, no-store; active goals most neglected first, max 5, with attention, days quiet, last activity, last-7-days count, next milestone; totals and review-due flag; never the why/description/review notes) and `scriptable/MyWorkspaceGoals.js` (small: attention summary; medium: 3 goals; large: 5 with next milestone; read-only rows). 163 server tests, 65 Scriptable mock-runtime tests pass; endpoint checked against the real server on synthetic data with a throwaway token. Needs on-device check after deploy
 - 2026-12-17 — Goals Phase 3 on `feature/goals`: weekly review (`server/src/db/goalReviews.ts`; `GET /api/goals/review`, `POST /api/goals/review` and `/review/skip`, `GET /api/goals/reviews`; review day in goal settings, Sunday by default). The Today card shows from the review day until finished or skipped. The review goes one goal per step: why, last 7 days, On track/Slipping/Stuck, "What moved?" pre-filled, next step created as a linked task, pause/drop, Achieved/Extend/Drop for passed targets; saved all at once. The goal page gets "Weekly check-ins": trend of the last 12 plus the journal. 160 server + 42 client tests pass, tsc + build pass; checked in headless Chrome on synthetic data (desktop light, 390px dark), including skip and moving the review day
 - 2026-12-17 — Goals Phase 2 on `feature/goals`: `GET /api/goals/activity` (last activity per goal from done tasks, habit check-ins through linked habits and milestones; days quiet since the last activity or since the goal was set/resumed; weekly counts) and `GET`/`PUT /api/goals/settings` (quiet 14 / neglected 30 days by default). Client: Goals strip on Today (collapsible, not hideable, empty states), Quiet/Neglected badges with icon + label, 12-week bars on overview cards, 52-week bars on the goal page (tooltip by mouse/keyboard, screen-reader table), new-year card (Dec 20–Jan 15, opens the form preset to that year, dismissible per year), Settings → Goals thresholds; activity refreshes when tasks, sections or habit logs change. 154 server + 40 client tests pass, tsc + build pass; checked in headless Chrome on synthetic data (desktop, 390px, dark, faked 22 Dec date for the card)
 - 2026-12-17 — Goals Phase 1 on `feature/goals` (design agreed in a grilling session, written to `GOALS_PLAN.md`): `goals` store + `/api/goals` (CRUD, order, milestones), goal links on sections/tasks/habits/plannings (deleting a goal unlinks), tasks record `completed_at` (backfilled from `updated_at` for done tasks); Goals page (open goals, archive by year, soft limit 5), goal detail (why, milestones, linked items, + Task, Link existing…, delete), goal pickers in task/habit forms, section edit and planning toolbar, goal tags on tasks/habits/section header, sidebar top group + Ctrl+K. 149 server + 37 client tests pass, tsc + build pass; checked in headless Chrome on synthetic data (desktop, 390px, dark). Meetings and the 16 Dec UI pass were committed to main first, as two commits
