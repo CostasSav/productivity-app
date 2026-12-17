@@ -2,9 +2,10 @@ import path from 'path';
 import { DatabaseError, JsonStore } from './jsonStore';
 import { CompletionError, calendarDay, habitZone, logDay, setHabitState, updateTaskState } from './completion';
 import { buildWidgetSnapshot, widgetCalendarDate } from '../widgets/snapshot';
-import type { Task, Note, Section, SubTask, PomodoroSession, RecurrenceType, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, GroceryCategory, SleepEntry, SleepSettings, SleepStats, Book, BookNote, BookQuote, BookLearning, BibliothecaSettings, BookStats, BookWithCounts, BookStatus, Planning, PlanningGroup, PlanningItem, PlanningDetail, PlanningSummary, Meeting } from '../types';
+import type { Task, Note, Section, SubTask, PomodoroSession, RecurrenceType, Habit, HabitLog, GratitudeEntry, GratitudeSettings, GroceryItem, GroceryStaple, GroceryCategory, SleepEntry, SleepSettings, SleepStats, Book, BookNote, BookQuote, BookLearning, BibliothecaSettings, BookStats, BookWithCounts, BookStatus, Planning, PlanningGroup, PlanningItem, PlanningDetail, PlanningSummary, Meeting, Goal } from '../types';
 import * as planning from './planning';
 import * as meetings from './meetings';
+import * as goals from './goals';
 import { GROCERY_CATEGORIES } from '../types';
 
 const DB_PATH = process.env.DATA_DIR
@@ -33,6 +34,7 @@ interface DbData {
   planningGroups: PlanningGroup[];
   planningItems: PlanningItem[];
   meetings: Meeting[];
+  goals: Goal[];
   _sectionSeq: number;
   _taskSeq: number;
   _noteSeq: number;
@@ -51,6 +53,7 @@ interface DbData {
   _planningGroupSeq: number;
   _planningItemSeq: number;
   _meetingSeq: number;
+  _goalSeq: number;
 }
 
 const DEFAULT_GRATITUDE_SETTINGS: GratitudeSettings = {
@@ -76,6 +79,7 @@ const EMPTY: DbData = {
   plannings: [], planningGroups: [], planningItems: [],
   _planningSeq: 0, _planningGroupSeq: 0, _planningItemSeq: 0,
   meetings: [], _meetingSeq: 0,
+  goals: [], _goalSeq: 0,
 };
 
 function validateDatabase(value: unknown): asserts value is DbData {
@@ -169,6 +173,7 @@ function load(): DbData {
     if (Array.isArray(raw.tasks)) {
       raw.tasks = (raw.tasks as any[]).map((t: any) => ({ subtasks: [], pinnedToday: false, pinnedAt: null, ...t }));
     }
+    goals.backfillGoalData(raw);
     return raw;
 }
 
@@ -377,15 +382,16 @@ export const db = {
   createSection(fields: Pick<Section, 'name' | 'color'> & { source?: string | null }): Section {
     const data = load();
     data._sectionSeq += 1;
-    const section: Section = { ...fields, source: fields.source ?? null, id: data._sectionSeq, created_at: now() };
+    const section: Section = { ...fields, source: fields.source ?? null, goal_id: null, id: data._sectionSeq, created_at: now() };
     data.sections.push(section);
     save(data);
     return section;
   },
-  updateSection(id: number, fields: Partial<Pick<Section, 'name' | 'color' | 'source'>>): Section | undefined {
+  updateSection(id: number, fields: Partial<Pick<Section, 'name' | 'color' | 'source' | 'goal_id'>>): Section | undefined {
     const data = load();
     const idx = data.sections.findIndex(s => s.id === id);
     if (idx === -1) return undefined;
+    if (fields.goal_id !== undefined) fields = { ...fields, goal_id: goals.goalRef(data, fields.goal_id) };
     data.sections[idx] = { ...data.sections[idx], ...fields };
     save(data);
     return data.sections[idx];
@@ -421,14 +427,16 @@ export const db = {
   },
   createTask(fields: Omit<Task, 'id' | 'created_at' | 'updated_at'>): Task {
     const data = load();
+    const goal_id = goals.goalRef(data, fields.goal_id ?? null);
     data._taskSeq += 1;
-    const task: Task = { ...fields, recurrenceIssued: false, id: data._taskSeq, created_at: now(), updated_at: now() };
+    const task: Task = { ...fields, goal_id, completed_at: null, recurrenceIssued: false, id: data._taskSeq, created_at: now(), updated_at: now() };
     data.tasks.push(task);
     save(data);
     return task;
   },
   updateTask(id: number, fields: Partial<Omit<Task, 'id' | 'created_at'>>): { task: Task; nextTask: Task | null } | undefined {
     const data = load();
+    if (fields.goal_id !== undefined && data.tasks.some(t => t.id === id)) fields = { ...fields, goal_id: goals.goalRef(data, fields.goal_id) };
     const result = updateTaskState(data, id, fields, nextDeadline);
     if (!result) return undefined;
     if (result.changed) save(data);
@@ -595,9 +603,10 @@ export const db = {
   },
   createHabit(fields: Omit<Habit, 'id' | 'createdAt' | 'archivedAt' | 'order'>): Habit {
     const data = load();
+    const goalId = goals.goalRef(data, fields.goalId ?? null);
     data._habitSeq += 1;
     const maxOrder = data.habits.reduce((m, h) => Math.max(m, h.order ?? 0), -1);
-    const habit: Habit = { ...fields, id: data._habitSeq, order: maxOrder + 1, createdAt: now(), archivedAt: null };
+    const habit: Habit = { ...fields, goalId, id: data._habitSeq, order: maxOrder + 1, createdAt: now(), archivedAt: null };
     data.habits.push(habit);
     save(data);
     return habit;
@@ -606,6 +615,7 @@ export const db = {
     const data = load();
     const idx = data.habits.findIndex(h => h.id === id);
     if (idx === -1) return undefined;
+    if (fields.goalId !== undefined) fields = { ...fields, goalId: goals.goalRef(data, fields.goalId) };
     data.habits[idx] = { ...data.habits[idx], ...fields };
     save(data);
     return data.habits[idx];
@@ -1212,7 +1222,13 @@ export const db = {
     return mutate(data => planning.createPlanning(data, body, now(), now().slice(0, 10)));
   },
   updatePlanning(id: number, body: Record<string, unknown>): Planning {
-    return mutate(data => planning.updatePlanning(data, id, body, now()));
+    return mutate(data => {
+      const { goalId, ...rest } = body;
+      const goal = goalId === undefined ? undefined : goals.goalRef(data, goalId);
+      const updated = planning.updatePlanning(data, id, rest, now());
+      if (goal !== undefined) updated.goalId = goal;
+      return updated;
+    });
   },
   deletePlanning(id: number): void {
     mutate(data => planning.deletePlanning(data, id));
@@ -1281,5 +1297,35 @@ export const db = {
   },
   deleteMeeting(id: number): void {
     mutate(data => meetings.deleteMeeting(data, id));
+  },
+
+  // ── Goals ─────────────────────────────────────────────
+  // Validation and logic live in ./goals; these only wrap load/save.
+  getGoals(): Goal[] {
+    return goals.listGoals(load());
+  },
+  createGoal(body: Record<string, unknown>): Goal {
+    return mutate(data => goals.createGoal(data, body, now()));
+  },
+  updateGoal(id: number, body: Record<string, unknown>): Goal {
+    return mutate(data => goals.updateGoal(data, id, body, now()));
+  },
+  deleteGoal(id: number): void {
+    mutate(data => goals.deleteGoal(data, id));
+  },
+  reorderGoals(body: Record<string, unknown>): void {
+    mutate(data => goals.reorderGoals(data, body));
+  },
+  addGoalMilestone(goalId: number, body: Record<string, unknown>): Goal {
+    return mutate(data => goals.addMilestone(data, goalId, body, now()));
+  },
+  updateGoalMilestone(goalId: number, milestoneId: number, body: Record<string, unknown>): Goal {
+    return mutate(data => goals.updateMilestone(data, goalId, milestoneId, body, now()));
+  },
+  deleteGoalMilestone(goalId: number, milestoneId: number): Goal {
+    return mutate(data => goals.deleteMilestone(data, goalId, milestoneId, now()));
+  },
+  reorderGoalMilestones(goalId: number, body: Record<string, unknown>): Goal {
+    return mutate(data => goals.reorderMilestones(data, goalId, body, now()));
   },
 };

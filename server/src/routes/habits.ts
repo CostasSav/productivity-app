@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db/database';
+import { goalError } from '../middleware/goalError';
 import type { HabitFrequency } from '../types';
 
 const router = Router();
@@ -12,7 +13,7 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', (req, res) => {
-  const { name, description, sectionId, color, icon, frequency, targetDays, targetCount } = req.body;
+  const { name, description, sectionId, color, icon, frequency, targetDays, targetCount, goalId } = req.body;
   if (!name || !color || !icon || !frequency) {
     return res.status(400).json({ error: 'name, color, icon, and frequency are required' });
   }
@@ -25,6 +26,7 @@ router.post('/', (req, res) => {
     frequency: frequency as HabitFrequency,
     targetDays: Array.isArray(targetDays) ? (targetDays as unknown[]).map(Number) : [],
     targetCount: targetCount != null ? Number(targetCount) : null,
+    goalId: goalId ?? null,
   });
   res.status(201).json(habit);
 });
@@ -50,5 +52,7 @@ router.delete('/:id', (req, res) => {
   if (!updated) return res.status(404).json({ error: 'Habit not found' });
   res.json(updated);
 });
+
+router.use(goalError);
 
 export default router;

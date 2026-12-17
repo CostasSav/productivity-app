@@ -1,0 +1,55 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../api';
+import { queryKeys } from '../lib/queryKeys';
+import type { Goal, GoalInput, MilestoneUpdate } from '../types';
+
+// One small list for the whole app: the Goals page, the goal pickers and the goal tags.
+
+export function useGoals() {
+  const query = useQuery({
+    queryKey: queryKeys.goals,
+    queryFn: () => api.goals.list(),
+    staleTime: 60000,
+  });
+  return { goals: query.data ?? [], isLoading: query.isLoading, isError: query.isError };
+}
+
+/** Writes that answer with one goal: put it in the list at once, then resync. */
+function useGoalMutation<A>(fn: (args: A) => Promise<Goal | void>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: result => {
+      if (result) queryClient.setQueryData<Goal[]>(queryKeys.goals, prev =>
+        prev && (prev.some(g => g.id === result.id) ? prev.map(g => (g.id === result.id ? result : g)) : [...prev, result]));
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.goals }),
+  });
+}
+
+export const useCreateGoal = () => useGoalMutation((data: GoalInput) => api.goals.create(data));
+export const useUpdateGoal = () => useGoalMutation(({ id, data }: { id: number; data: GoalInput }) => api.goals.update(id, data));
+export const useReorderGoals = () => useGoalMutation((ids: number[]) => api.goals.reorder(ids));
+export const useAddMilestone = () =>
+  useGoalMutation(({ goalId, title, targetDate }: { goalId: number; title: string; targetDate?: string | null }) =>
+    api.goals.addMilestone(goalId, { title, targetDate }));
+export const useUpdateMilestone = () =>
+  useGoalMutation(({ goalId, milestoneId, data }: { goalId: number; milestoneId: number; data: MilestoneUpdate }) =>
+    api.goals.updateMilestone(goalId, milestoneId, data));
+export const useDeleteMilestone = () =>
+  useGoalMutation(({ goalId, milestoneId }: { goalId: number; milestoneId: number }) => api.goals.deleteMilestone(goalId, milestoneId));
+export const useReorderMilestones = () =>
+  useGoalMutation(({ goalId, ids }: { goalId: number; ids: number[] }) => api.goals.reorderMilestones(goalId, ids));
+
+/** The server unlinks the goal's tasks, sections, habits and plannings. */
+export function useDeleteGoal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.goals.delete(id),
+    onSettled: () => {
+      for (const queryKey of [queryKeys.goals, queryKeys.tasks, queryKeys.sections, queryKeys.habits, queryKeys.plannings]) {
+        queryClient.invalidateQueries({ queryKey });
+      }
+    },
+  });
+}

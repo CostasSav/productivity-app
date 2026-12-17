@@ -2,6 +2,7 @@ import { Router, type ErrorRequestHandler, type Request, type Response } from 'e
 import { db } from '../db/database';
 import { PlanningError } from '../db/planning';
 import { CompletionError, habitZone } from '../db/completion';
+import { GoalError } from '../db/goals';
 import { widgetCalendarDate } from '../widgets/snapshot';
 import { buildPlanningWorkbook, exportFileName, writePlanningXlsx, type ExportLang } from '../exports/planningXlsx';
 
@@ -11,6 +12,8 @@ const planningError: ErrorRequestHandler = (error, _req, res, next) => {
   if (error instanceof PlanningError) res.status(error.status).json({ error: error.message });
   // Task edits made through a planning use the task logic, which reports its own conflicts.
   else if (error instanceof CompletionError) res.status(error.status).json({ error: error.code });
+  // A planning's goal link.
+  else if (error instanceof GoalError) res.status(error.status).json({ error: error.message });
   else next(error);
 };
 

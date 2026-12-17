@@ -17,6 +17,8 @@ import { Sleep } from './pages/Sleep';
 import { Bibliotheca } from './pages/Bibliotheca';
 import { Plannings } from './pages/Plannings';
 import { PlanningView } from './pages/PlanningView';
+import { Goals } from './pages/Goals';
+import { GoalDetail } from './pages/GoalDetail';
 import { useNotes, useNote, useUpdateNote } from './hooks/useNotes';
 import { useTasksContext } from './context/TasksContext';
 import { useSections } from './hooks/useSections';
@@ -32,9 +34,9 @@ const SESSION_VIEW_KEY = 'app_view';
 const SESSION_NOTE_KEY = 'app_selected_note';
 const SESSION_FOCUS_KEY = 'app_focus_task';
 
-type View = 'today' | 'tasks' | 'calendar' | 'notes' | 'habits' | 'gratitude' | 'grocery' | 'sleep' | 'bibliotheca' | 'plannings' | 'settings' | { type: 'section'; id: number } | { type: 'planning'; id: number };
+type View = 'today' | 'tasks' | 'calendar' | 'notes' | 'habits' | 'goals' | 'gratitude' | 'grocery' | 'sleep' | 'bibliotheca' | 'plannings' | 'settings' | { type: 'section'; id: number } | { type: 'planning'; id: number } | { type: 'goal'; id: number };
 
-const VALID_VIEWS = new Set(['today', 'tasks', 'calendar', 'notes', 'habits', 'gratitude', 'grocery', 'sleep', 'bibliotheca', 'plannings', 'settings']);
+const VALID_VIEWS = new Set(['today', 'tasks', 'calendar', 'notes', 'habits', 'goals', 'gratitude', 'grocery', 'sleep', 'bibliotheca', 'plannings', 'settings']);
 
 function readSessionView(): View {
   try {
@@ -42,7 +44,7 @@ function readSessionView(): View {
     if (!raw) return 'today';
     const v = JSON.parse(raw);
     if (typeof v === 'string' && VALID_VIEWS.has(v)) return v as View;
-    if (v && typeof v === 'object' && (v.type === 'section' || v.type === 'planning') && typeof v.id === 'number') return v as View;
+    if (v && typeof v === 'object' && (v.type === 'section' || v.type === 'planning' || v.type === 'goal') && typeof v.id === 'number') return v as View;
   } catch {}
   return 'today';
 }
@@ -233,8 +235,8 @@ export default function App() {
   const isActive = (v: View) => {
     if (typeof v === 'string' && typeof view === 'string') return v === view;
     if (typeof v === 'object' && typeof view === 'object') return v.type === view.type && v.id === view.id;
-    // An open planning keeps "Project Planning" highlighted in the sidebar.
-    return v === 'plannings' && typeof view === 'object' && view.type === 'planning';
+    // An open planning (or goal) keeps "Project Planning" (or "Goals") highlighted in the sidebar.
+    return typeof view === 'object' && ((v === 'plannings' && view.type === 'planning') || (v === 'goals' && view.type === 'goal'));
   };
 
   const navBtn = (v: View, label: string, icon: React.ReactNode) => (
@@ -300,6 +302,7 @@ export default function App() {
         {navBtn('tasks',    'Tasks',    <Icon d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />)}
         {navBtn('calendar', 'Calendar', <Icon d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />)}
         {navBtn('habits',   'Habits',   <Icon d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />)}
+        {navBtn('goals',    'Goals',    <Icon d="M12 21a9 9 0 100-18 9 9 0 000 18z" d2="M12 17a5 5 0 100-10 5 5 0 000 10zm0-4a1 1 0 100-2 1 1 0 000 2z" />)}
 
         {/* Notes + Gratitude: icon-only in collapsed sidebar, else behind "More" toggle */}
         {collapsed && navBtn('plannings', 'Project Planning', <Icon d="M3 4v16M7 6h8M10 12h10M7 18h6" />)}
@@ -492,6 +495,17 @@ export default function App() {
             <Habits />
           </div>
         )}
+        {view === 'goals' && (
+          <div className="flex-1 overflow-y-auto page-scroll animate-fade-in">
+            <Goals onOpen={id => setView({ type: 'goal', id })} />
+          </div>
+        )}
+        {typeof view === 'object' && view.type === 'goal' && (
+          <div className="flex-1 overflow-y-auto page-scroll animate-fade-in">
+            <GoalDetail key={view.id} id={view.id} onBack={() => setView('goals')}
+              onOpenSection={id => setView({ type: 'section', id })} onOpenPlanning={id => setView({ type: 'planning', id })} />
+          </div>
+        )}
         {view === 'gratitude' && (
           <div className="flex-1 overflow-y-auto page-scroll animate-fade-in flex flex-col">
             <Gratitude />
@@ -589,6 +603,7 @@ export default function App() {
               onCreateSection={createSection} onEditSection={handleEditSection}
               onDeleteSection={handleDeleteSection} onFocusTask={handleFocusTask}
               onOpenPlannings={() => setView('plannings')}
+              onOpenGoal={id => setView({ type: 'goal', id })}
             />
           </div>
         )}

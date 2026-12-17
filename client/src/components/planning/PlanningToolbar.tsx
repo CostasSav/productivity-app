@@ -6,6 +6,7 @@ import { ExportDialog, DownloadIcon } from './ExportDialog';
 import { Modal } from '../ui/Modal';
 import { mondayOf, formatPlanningRange, displayedOrderPayload, rootDisplayEntries } from '../../utils/planning';
 import type { GroupSortMode, PlanningDetail, PlanningLegendEntry, Section, Task } from '../../types';
+import { GoalPicker } from '../goals/GoalPicker';
 
 export const ALL_OWNERS = '__all__';
 export const UNASSIGNED = '__none__';
@@ -149,6 +150,11 @@ export function PlanningToolbar({ planning, tasksById, section, owners, ownerFil
               onClick={() => update({ weekCount: planning.weekCount + 1 })}>+</button>
           </div>
         </div>
+
+        <label className="flex flex-col gap-1">
+          <span className={labelCls}>Goal</span>
+          <GoalPicker value={planning.goalId ?? null} onChange={goalId => update({ goalId })} className={`${fieldCls} max-w-[14rem] py-[5px]`} />
+        </label>
 
         <LegendEditor legend={planning.legend} onChange={legend => update({ legend })} />
 

@@ -4,6 +4,10 @@ import { useSections } from '../hooks/useSections';
 import { Spinner } from '../components/ui/Spinner';
 import { Modal } from '../components/ui/Modal';
 import { SectionSelector } from '../components/sections/SectionSelector';
+import { GoalPicker } from '../components/goals/GoalPicker';
+import { GoalTag } from '../components/goals/GoalTag';
+import { useGoals } from '../hooks/useGoals';
+import { tagGoal } from '../utils/goals';
 import {
   localDateStr, logToLocalDate, getLast7Days, getLast28Days,
   isDue, isWeekFullyComplete, calcCurrentStreak, calcLongestStreak, calcRate30,
@@ -118,6 +122,8 @@ function HabitForm({ initial, sections, onCreateSection, onSave, onArchive, onCl
   const [targetDays, setTargetDays] = useState(initial?.targetDays ?? []);
   const [targetCount, setTargetCount] = useState(initial?.targetCount ?? 4);
   const [sectionId, setSectionId] = useState(initial?.sectionId ?? null);
+  const [goalId, setGoalId] = useState(initial?.goalId ?? null);
+  const { goals } = useGoals();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -145,6 +151,7 @@ function HabitForm({ initial, sections, onCreateSection, onSave, onArchive, onCl
         targetDays: frequency === 'weekly' ? targetDays : [],
         targetCount: frequency === 'weekly_count' ? targetCount : null,
         sectionId,
+        goalId,
       });
       onClose();
     } catch (e) {
@@ -307,6 +314,14 @@ function HabitForm({ initial, sections, onCreateSection, onSave, onArchive, onCl
           <label className={labelCls}>Section</label>
           <SectionSelector sections={sections} value={sectionId} onChange={setSectionId} onCreateSection={onCreateSection} />
         </div>
+
+        {(goals.length > 0 || goalId !== null) && (
+          <div>
+            <label htmlFor="habit-goal" className={labelCls}>Goal</label>
+            <GoalPicker id="habit-goal" value={goalId} onChange={setGoalId}
+              className="w-full border rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white dark:bg-zinc-800 dark:border-gray-600 dark:text-gray-100" />
+          </div>
+        )}
       </div>
     </Modal>
   );
@@ -315,7 +330,7 @@ function HabitForm({ initial, sections, onCreateSection, onSave, onArchive, onCl
 // â"€â"€ HabitCard â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
 
 function HabitCard({
-  habit, logs, onLog, onUnlog, onEdit,
+  habit, goal, logs, onLog, onUnlog, onEdit,
   onDragStart, onDragOver, onDrop, onDragEnd,
   isDragging, isDragOver,
 }) {
@@ -380,6 +395,7 @@ function HabitCard({
 
         <div className="flex-1 min-w-0">
           <h3 className="font-semibold text-gray-900 dark:text-gray-100 leading-snug break-words">{habit.name}</h3>
+          {goal && <div className="mt-1"><GoalTag goal={goal} /></div>}
           {habit.frequency === 'weekly_count' ? (
             <p className="text-xs font-medium mt-0.5">
               {streak > 0
@@ -565,6 +581,8 @@ function HabitsEmptyState({ onCreate }) {
 export function Habits() {
   const { habits, logs, loading, createHabit, updateHabit, archiveHabit, reorderHabits, logHabit, unlogHabit } = useHabits();
   const { sections, createSection } = useSections();
+  const { goals } = useGoals();
+  const goalsById = new Map(goals.map(g => [g.id, g]));
   const [formTarget, setFormTarget] = useState(null);
 
   // Drag-and-drop state
@@ -650,6 +668,7 @@ export function Habits() {
             <HabitCard
               key={habit.id}
               habit={habit}
+              goal={tagGoal(habit.goalId, goalsById)}
               logs={logs}
               onLog={logHabit}
               onUnlog={unlogHabit}

@@ -24,7 +24,7 @@ export function useCreateSection() {
 export function useUpdateSection() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: Partial<Pick<Section, 'name' | 'color'>> }) =>
+    mutationFn: ({ id, data }: { id: number; data: Partial<Pick<Section, 'name' | 'color' | 'goal_id'>> }) =>
       api.sections.update(id, data),
 
     onMutate: async ({ id, data }) => {
@@ -96,7 +96,7 @@ export function useSections() {
 
   const updateSection = (
     id: number,
-    data: Partial<Pick<Section, 'name' | 'color'>>,
+    data: Partial<Pick<Section, 'name' | 'color' | 'goal_id'>>,
   ): Promise<Section> => updateMutation.mutateAsync({ id, data });
 
   const deleteSection = (id: number): Promise<void> =>

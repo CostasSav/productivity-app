@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db/database';
 import { completionError } from '../middleware/completionError';
+import { goalError } from '../middleware/goalError';
 import type { Priority, TaskStatus, RecurrenceType } from '../types';
 
 const router = Router();
@@ -20,7 +21,7 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', (req, res) => {
-  const { title, description, priority, deadline, note_id, section_id, recurrence, recurrence_day, recurrence_time } = req.body;
+  const { title, description, priority, deadline, note_id, section_id, recurrence, recurrence_day, recurrence_time, goal_id } = req.body;
   if (!title?.trim() || typeof title !== 'string') {
     res.status(400).json({ error: 'title is required' });
     return;
@@ -35,6 +36,7 @@ router.post('/', (req, res) => {
     deadline: deadline ?? null,
     note_id: note_id ?? null,
     section_id: section_id ?? null,
+    goal_id: goal_id ?? null,
     status: 'todo',
     recurrence: recurrence ?? null,
     recurrence_day: recurrence_day ?? null,
@@ -48,7 +50,7 @@ router.post('/', (req, res) => {
 
 router.put('/:id', (req, res) => {
   const id = Number(req.params.id);
-  const { title, description, status, priority, deadline, section_id, recurrence, recurrence_day, recurrence_time, pinnedToday } = req.body;
+  const { title, description, status, priority, deadline, section_id, recurrence, recurrence_day, recurrence_time, pinnedToday, goal_id } = req.body;
   if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > MAX_TITLE)) { res.status(400).json({ error: 'invalid title' }); return; }
   if (status !== undefined && !VALID_STATUSES.includes(status)) { badEnum(res, 'status', VALID_STATUSES); return; }
   if (priority !== undefined && !VALID_PRIORITIES.includes(priority)) { badEnum(res, 'priority', VALID_PRIORITIES); return; }
@@ -60,6 +62,7 @@ router.put('/:id', (req, res) => {
     ...(priority !== undefined && { priority: priority as Priority }),
     ...(deadline !== undefined && { deadline }),
     ...(section_id !== undefined && { section_id }),
+    ...(goal_id !== undefined && { goal_id }),
     ...(recurrence !== undefined && { recurrence: recurrence as RecurrenceType | null }),
     ...(recurrence_day !== undefined && { recurrence_day }),
     ...(recurrence_time !== undefined && { recurrence_time }),
@@ -107,5 +110,6 @@ router.delete('/:id/subtasks/:subId', (req, res) => {
   res.json({ task, nextTask: null });
 });
 
+router.use(goalError);
 router.use(completionError);
 export default router;

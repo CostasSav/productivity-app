@@ -15,6 +15,7 @@ export interface Section {
   created_at: string;
   updated_at?: string | null;
   source?: string | null;
+  goal_id?: number | null;
 }
 
 export interface Task {
@@ -32,6 +33,8 @@ export interface Task {
   subtasks: SubTask[];
   pinnedToday: boolean;
   pinnedAt: string | null;
+  goal_id?: number | null;      // its own goal; null = its section's goal, if any
+  completed_at?: string | null; // when it was last marked done
   created_at: string;
   updated_at: string;
 }
@@ -80,6 +83,7 @@ export interface Habit {
   targetDays: number[]; // used by 'weekly' mode
   targetCount: number | null; // used by 'weekly_count' mode
   order: number;
+  goalId?: number | null;
   createdAt: string;
   archivedAt: string | null;
 }
@@ -288,6 +292,7 @@ export interface Planning {
   titleColumnWidth: number;   // px, left panel Title column (150-600)
   /** Display order of groups; never rewrites the groups' `order` (the custom order). */
   groupSortMode: GroupSortMode;
+  goalId?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -333,7 +338,7 @@ export interface PlanningDetail extends Planning {
   items: PlanningItem[];
 }
 
-export type PlanningUpdate = Partial<Pick<Planning, 'name' | 'sectionId' | 'startDate' | 'weekCount' | 'targetDate' | 'highlightedWeeks' | 'legend' | 'titleColumnWidth' | 'groupSortMode'>>;
+export type PlanningUpdate = Partial<Pick<Planning, 'name' | 'sectionId' | 'startDate' | 'weekCount' | 'targetDate' | 'highlightedWeeks' | 'legend' | 'titleColumnWidth' | 'groupSortMode' | 'goalId'>>;
 export type GroupSortMode = 'custom' | 'deadline' | 'priority';
 export type PlanningGroupUpdate = Partial<Pick<PlanningGroup, 'name' | 'order' | 'collapsed' | 'priority'>>;
 export type PlanningItemUpdate = Partial<Pick<PlanningItem, 'groupId' | 'taskId' | 'subtaskId' | 'title' | 'owner' | 'progress' | 'progressBeforeDone' | 'order' | 'segments'>>;
@@ -402,3 +407,34 @@ export type MeetingCreate =
   | { kind: 'local'; title: string; start: string; end: string; allDay?: boolean; noteId?: number | null }
   | { kind: 'external'; externalId: string; feedId: string; sourceTitle: string; start: string; end: string; allDay: boolean; title?: string | null; noteId?: number | null };
 export type MeetingUpdate = Partial<Pick<Meeting, 'title' | 'noteId' | 'start' | 'end' | 'allDay'>>;
+
+// ── Goals ─────────────────────────────────────────────────────────────────────
+
+export type GoalStatus = 'active' | 'paused' | 'achieved' | 'dropped';
+
+export interface GoalMilestone {
+  id: number;
+  title: string;
+  targetDate: string | null;  // YYYY-MM-DD
+  completedAt: string | null; // ISO; null = not done
+}
+
+export interface Goal {
+  id: number;
+  title: string;
+  why: string | null;
+  description: string | null;
+  targetDate: string | null;  // YYYY-MM-DD
+  year: number;
+  status: GoalStatus;
+  color: string;
+  icon: string;
+  milestones: GoalMilestone[];
+  order: number;
+  statusChangedAt: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GoalInput = Partial<Pick<Goal, 'title' | 'why' | 'description' | 'targetDate' | 'year' | 'status' | 'color' | 'icon'>>;
+export interface MilestoneUpdate { title?: string; targetDate?: string | null; done?: boolean }

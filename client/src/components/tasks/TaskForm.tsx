@@ -2,6 +2,8 @@
 import type { Task, Priority, TaskStatus, RecurrenceType, Section } from '../../types';
 import { Modal } from '../ui/Modal';
 import { SectionSelector } from '../sections/SectionSelector';
+import { GoalPicker } from '../goals/GoalPicker';
+import { useGoals } from '../../hooks/useGoals';
 
 interface TaskFormProps {
   initial?: Partial<Task>;
@@ -34,6 +36,9 @@ export function TaskForm({ initial, sections, onSave, onClose, onCreateSection }
   const [status, setStatus] = useState<TaskStatus>(initial?.status ?? 'todo');
   const [deadline, setDeadline] = useState(initial?.deadline ?? '');
   const [sectionId, setSectionId] = useState<number | null>(initial?.section_id ?? null);
+  const [goalId, setGoalId] = useState<number | null>(initial?.goal_id ?? null);
+  const { goals } = useGoals();
+  const sectionGoal = goals.find(g => g.id === sections.find(s => s.id === sectionId)?.goal_id);
   const [recurrence, setRecurrence] = useState<RecurrenceType | ''>(initial?.recurrence ?? '');
   const [recurrenceDay, setRecurrenceDay] = useState<number | null>(initial?.recurrence_day ?? null);
   const [recurrenceTime, setRecurrenceTime] = useState(initial?.recurrence_time ?? '');
@@ -70,6 +75,7 @@ export function TaskForm({ initial, sections, onSave, onClose, onCreateSection }
         status,
         deadline: deadline || null,
         section_id: sectionId,
+        goal_id: goalId,
         recurrence: recurrence || null,
         recurrence_day: recurrenceDay,
         recurrence_time: recurrenceTime.trim() || null,
@@ -109,6 +115,14 @@ export function TaskForm({ initial, sections, onSave, onClose, onCreateSection }
           <label className={labelCls}>Section</label>
           <SectionSelector sections={sections} value={sectionId} onChange={setSectionId} onCreateSection={onCreateSection} />
         </div>
+
+        {(goals.length > 0 || goalId !== null) && (
+          <div>
+            <label htmlFor="task-goal" className={labelCls}>Goal</label>
+            <GoalPicker id="task-goal" value={goalId} onChange={setGoalId}
+              noneLabel={sectionGoal ? `From its section: ${sectionGoal.icon} ${sectionGoal.title}` : 'No goal'} />
+          </div>
+        )}
 
         <div>
           <label className={labelCls}>Description</label>

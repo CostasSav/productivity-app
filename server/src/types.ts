@@ -15,6 +15,7 @@ export interface Section {
   created_at: string;
   updated_at?: string | null;  // ISO timestamp; enables conflict detection with external bridges
   source?: string | null;      // e.g. "vault:wiki/projects/<page>.md"; null = app-native
+  goal_id?: number | null;     // the long-term goal this section serves
 }
 
 export interface Task {
@@ -34,6 +35,8 @@ export interface Task {
   subtasks: SubTask[];
   pinnedToday: boolean;
   pinnedAt: string | null;
+  goal_id?: number | null;      // its own goal; null = its section's goal, if any
+  completed_at?: string | null; // when it was last marked done; null while not done
   created_at: string;
   updated_at: string;
 }
@@ -60,6 +63,7 @@ export interface Habit {
   targetDays: number[]; // day-of-week numbers 0-6; used by 'weekly' mode
   targetCount: number | null; // used by 'weekly_count' mode
   order: number;
+  goalId?: number | null;
   createdAt: string;
   archivedAt: string | null;
 }
@@ -256,6 +260,7 @@ export interface Planning {
   titleColumnWidth: number;   // px, left panel Title column (150-600)
   /** Display order of groups; never rewrites the groups' `order` (the custom order). */
   groupSortMode: 'custom' | 'deadline' | 'priority';
+  goalId?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -325,6 +330,34 @@ export interface Meeting {
   end: string;                // UTC ISO
   allDay: boolean;
   noteId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ── Goals (long-term goals that tasks, sections, habits and plannings serve) ──
+
+export type GoalStatus = 'active' | 'paused' | 'achieved' | 'dropped';
+
+export interface GoalMilestone {
+  id: number;                 // unique within its goal
+  title: string;
+  targetDate: string | null;  // YYYY-MM-DD
+  completedAt: string | null; // ISO; null = not done
+}
+
+export interface Goal {
+  id: number;
+  title: string;
+  why: string | null;          // why it matters, read back when the goal goes quiet
+  description: string | null;  // what "good" looks like
+  targetDate: string | null;   // YYYY-MM-DD
+  year: number;                // the year the goal was set for
+  status: GoalStatus;
+  color: string;               // #rrggbb
+  icon: string;                // emoji
+  milestones: GoalMilestone[]; // in display order
+  order: number;
+  statusChangedAt: string;
   createdAt: string;
   updatedAt: string;
 }

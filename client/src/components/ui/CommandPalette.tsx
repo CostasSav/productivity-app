@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useTasksContext } from '../../context/TasksContext';
+import { useGoals } from '../../hooks/useGoals';
+import { isOpenGoal } from '../../utils/goals';
 import type { Section } from '../../types';
 
-type NavView = 'today' | 'tasks' | 'calendar' | 'notes' | 'habits' | 'plannings' | { type: 'section'; id: number };
+type NavView = 'today' | 'tasks' | 'calendar' | 'notes' | 'habits' | 'goals' | 'plannings' | { type: 'section'; id: number } | { type: 'goal'; id: number };
 
 interface CommandPaletteProps {
   sections: Section[];
@@ -16,6 +18,7 @@ const NAV_ITEMS: { view: NavView; label: string; desc: string }[] = [
   { view: 'calendar', label: 'Calendar', desc: 'Tasks by deadline' },
   { view: 'notes',    label: 'Notes',    desc: 'Your notes' },
   { view: 'habits',   label: 'Habits',   desc: 'Habit tracker' },
+  { view: 'goals',    label: 'Goals',    desc: 'Your long-term goals' },
   { view: 'plannings', label: 'Project Planning', desc: 'Weekly project timelines' },
 ];
 
@@ -23,10 +26,12 @@ type Result =
   | { kind: 'create'; query: string }
   | { kind: 'nav'; view: NavView; label: string; desc: string }
   | { kind: 'section'; id: number; label: string; color: string }
+  | { kind: 'goal'; id: number; label: string; icon: string }
   | { kind: 'task'; id: number; label: string; priority: string };
 
 export function CommandPalette({ sections, onNavigate, onClose }: CommandPaletteProps) {
   const { tasks, createTask } = useTasksContext();
+  const { goals } = useGoals();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -48,12 +53,13 @@ export function CommandPalette({ sections, onNavigate, onClose }: CommandPalette
       { kind: 'create' as const, query: query.trim() },
       ...NAV_ITEMS.filter(n => n.label.toLowerCase().includes(q)).map(n => ({ kind: 'nav' as const, ...n })),
       ...sections.filter(s => s.name.toLowerCase().includes(q)).map(s => ({ kind: 'section' as const, id: s.id, label: s.name, color: s.color })),
+      ...goals.filter(g => isOpenGoal(g) && g.title.toLowerCase().includes(q)).map(g => ({ kind: 'goal' as const, id: g.id, label: g.title, icon: g.icon })),
       ...tasks
         .filter(t => t.status !== 'done' && t.title.toLowerCase().includes(q))
         .slice(0, 5)
         .map(t => ({ kind: 'task' as const, id: t.id, label: t.title, priority: t.priority })),
     ];
-  }, [query, tasks, sections]);
+  }, [query, tasks, sections, goals]);
 
   useEffect(() => { setSelected(0); }, [results]);
 
@@ -75,6 +81,10 @@ export function CommandPalette({ sections, onNavigate, onClose }: CommandPalette
         break;
       case 'section':
         onNavigate({ type: 'section', id: result.id });
+        onClose();
+        break;
+      case 'goal':
+        onNavigate({ type: 'goal', id: result.id });
         onClose();
         break;
       case 'task':
@@ -165,6 +175,13 @@ export function CommandPalette({ sections, onNavigate, onClose }: CommandPalette
                   </span>
                   <span className="text-gray-700 dark:text-gray-200">{r.label}</span>
                   <span className="ml-auto text-xs text-gray-400 dark:text-gray-500">Section</span>
+                </>
+              )}
+              {r.kind === 'goal' && (
+                <>
+                  <span aria-hidden className="w-6 h-6 rounded flex items-center justify-center bg-gray-100 dark:bg-gray-700 flex-shrink-0 text-sm">{r.icon}</span>
+                  <span className="text-gray-700 dark:text-gray-200">{r.label}</span>
+                  <span className="ml-auto text-xs text-gray-400 dark:text-gray-500">Goal</span>
                 </>
               )}
               {r.kind === 'task' && (

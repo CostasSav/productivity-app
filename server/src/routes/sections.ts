@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { db } from '../db/database';
+import { goalError } from '../middleware/goalError';
 
 const router = Router();
 
@@ -18,11 +19,12 @@ router.post('/', (req, res) => {
 });
 
 router.put('/:id', (req, res) => {
-  const { name, color, source } = req.body;
+  const { name, color, source, goal_id } = req.body;
   const updated = db.updateSection(Number(req.params.id), {
     ...(name !== undefined && { name }),
     ...(color !== undefined && { color }),
     ...(source !== undefined && { source }),
+    ...(goal_id !== undefined && { goal_id }),
   });
   if (!updated) {
     res.status(404).json({ error: 'Section not found' });
@@ -39,5 +41,7 @@ router.delete('/:id', (req, res) => {
   }
   res.status(204).send();
 });
+
+router.use(goalError);
 
 export default router;

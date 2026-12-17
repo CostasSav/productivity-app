@@ -16,6 +16,9 @@ export const queryKeys = {
   // Meetings (time boxes linked to notes)
   meetings: ['meetings'] as const,
 
+  // Goals
+  goals: ['goals'] as const,
+
   // Pomodoro
   pomodoroSessions: ['pomodoroSessions'] as const,
 

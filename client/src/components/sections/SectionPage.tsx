@@ -8,6 +8,11 @@ import { useNotes, useNote, useUpdateNote } from '../../hooks/useNotes';
 import { useHabits } from '../../hooks/useHabits';
 import { usePlanningsList } from '../../hooks/usePlannings';
 import { CalendarView } from '../calendar/CalendarView';
+import { GoalPicker } from '../goals/GoalPicker';
+import { GoalTag } from '../goals/GoalTag';
+import { useGoals } from '../../hooks/useGoals';
+import { useSections } from '../../hooks/useSections';
+import { tagGoal } from '../../utils/goals';
 import { isDue, localDateStr, logToLocalDate, calcCurrentStreak, getMonday, getWeekLogCount } from '../../utils/habitStats';
 
 interface SectionPageProps {
@@ -18,6 +23,7 @@ interface SectionPageProps {
   onDeleteSection: (id: number) => Promise<void>;
   onFocusTask?: (task: Task) => void;
   onOpenPlannings?: () => void;
+  onOpenGoal?: (id: number) => void;
 }
 
 const PALETTE = [
@@ -26,7 +32,7 @@ const PALETTE = [
   '#3b82f6', '#64748b',
 ];
 
-export function SectionPage({ section, sections, onCreateSection, onEditSection, onDeleteSection, onFocusTask, onOpenPlannings }: SectionPageProps) {
+export function SectionPage({ section, sections, onCreateSection, onEditSection, onDeleteSection, onFocusTask, onOpenPlannings, onOpenGoal }: SectionPageProps) {
   const { tasks, createTask, updateTask } = useTasksContext();
   const { notes, createNote, updateNoteInList, deleteNote } = useNotes();
   const { habits, logs: habitLogs, logHabit, unlogHabit } = useHabits();
@@ -38,6 +44,10 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(section.name);
   const [editColor, setEditColor] = useState(section.color);
+  const [editGoalId, setEditGoalId] = useState<number | null>(section.goal_id ?? null);
+  const { goals } = useGoals();
+  const { updateSection } = useSections();
+  const goal = tagGoal(section.goal_id, new Map(goals.map(g => [g.id, g])));
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const sectionTasks = tasks.filter(t => t.section_id === section.id);
@@ -85,6 +95,7 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
 
   const handleSaveEdit = async () => {
     await onEditSection(section.id, editName.trim() || section.name, editColor);
+    if (editGoalId !== (section.goal_id ?? null)) await updateSection(section.id, { goal_id: editGoalId });
     setEditing(false);
   };
 
@@ -107,7 +118,7 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-5 h-5 rounded-full flex-shrink-0" style={{ backgroundColor: section.color }} />
           {editing ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input value={editName} onChange={e => setEditName(e.target.value)}
                 className="border rounded px-3 py-1.5 text-lg font-bold focus:outline-none focus:ring-2 focus:ring-teal-500 w-48 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100" />
               <div className="flex gap-1">
@@ -117,11 +128,18 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
                     style={{ backgroundColor: c }} />
                 ))}
               </div>
+              {(goals.length > 0 || editGoalId !== null) && (
+                <GoalPicker value={editGoalId} onChange={setEditGoalId} noneLabel="No goal"
+                  className="border rounded px-2 py-1.5 text-sm max-w-[14rem] bg-white focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100" />
+              )}
               <button onClick={handleSaveEdit} className="px-3 py-1.5 text-sm bg-orange-500 text-white rounded hover:bg-orange-600">Save</button>
               <button onClick={() => setEditing(false)} className="px-3 py-1.5 text-sm text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-600 rounded hover:bg-gray-50 dark:hover:bg-gray-700">Cancel</button>
             </div>
           ) : (
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white break-words min-w-0">{section.name}</h1>
+            <>
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white break-words min-w-0">{section.name}</h1>
+              {goal && <GoalTag goal={goal} onClick={onOpenGoal && (() => onOpenGoal(goal.id))} />}
+            </>
           )}
         </div>
         {!editing && (
@@ -140,7 +158,7 @@ export function SectionPage({ section, sections, onCreateSection, onEditSection,
         )}
         {!editing && (
           <div className="flex items-center gap-1 -mr-2">
-            <button onClick={() => setEditing(true)} aria-label="Edit section" className="p-2.5 text-gray-500 hover:text-teal-600 dark:text-zinc-500 dark:hover:text-teal-400 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500" title="Edit section">
+            <button onClick={() => { setEditGoalId(section.goal_id ?? null); setEditing(true); }} aria-label="Edit section" className="p-2.5 text-gray-500 hover:text-teal-600 dark:text-zinc-500 dark:hover:text-teal-400 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500" title="Edit section">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
             </button>
             {confirmDelete ? (

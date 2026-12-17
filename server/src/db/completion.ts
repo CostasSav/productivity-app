@@ -37,7 +37,7 @@ export function updateTaskState(data: CompletionData, id: number, fields: Partia
       const nextId = data.tasks.reduce((max, t) => Math.max(max, t.id), data._taskSeq) + 1;
       if (!Number.isSafeInteger(nextId)) throw new CompletionError(409, 'INVALID_SEQUENCE');
       nextTask = { ...updated, subtasks: structuredClone(updated.subtasks), id: nextId, status: 'todo', pinnedToday: false, pinnedAt: null,
-        deadline, recurrenceIssued: false, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+        deadline, recurrenceIssued: false, completed_at: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
       updated.recurrenceIssued = true;
       data._taskSeq = nextId;
     }
@@ -45,6 +45,8 @@ export function updateTaskState(data: CompletionData, id: number, fields: Partia
   if (fields.pinnedToday === true) updated.pinnedAt = new Date().toISOString();
   else if (fields.pinnedToday === false) updated.pinnedAt = null;
   if (fields.status === 'done') { updated.pinnedToday = false; updated.pinnedAt = null; }
+  // Goal activity counts completions by this date.
+  if (fields.status !== undefined && fields.status !== original.status) updated.completed_at = fields.status === 'done' ? new Date().toISOString() : null;
   const changed = JSON.stringify(updated) !== JSON.stringify(original);
   if (changed) updated.updated_at = new Date(Math.max(Date.now(), (Date.parse(original.updated_at) || 0) + 1)).toISOString();
   data.tasks[idx] = updated;

@@ -2,6 +2,9 @@
 import type { Task, Priority, Section } from '../../types';
 import { PriorityBadge, StatusBadge } from '../ui/Badge';
 import { SectionBadge } from '../sections/SectionBadge';
+import { GoalTag } from '../goals/GoalTag';
+import { useGoals } from '../../hooks/useGoals';
+import { tagGoal } from '../../utils/goals';
 import { TaskForm } from './TaskForm';
 import { localDateStr } from '../../utils/habitStats';
 
@@ -53,6 +56,9 @@ export function TaskItem({ task, sections, onUpdate, onDelete, onCreateSection, 
   const overdue = isOverdue(task);
   const recurLabel = recurrenceLabel(task);
   const section = sections.find(s => s.id === task.section_id) ?? null;
+  const { goals } = useGoals();
+  // Its own goal, else its section's; closed goals show no tag.
+  const goal = tagGoal(task.goal_id ?? section?.goal_id, new Map(goals.map(g => [g.id, g])));
   const doneCount = task.subtasks.filter(s => s.status === 'done').length;
   const totalCount = task.subtasks.length;
 
@@ -119,6 +125,7 @@ export function TaskItem({ task, sections, onUpdate, onDelete, onCreateSection, 
             </button>
             <StatusBadge status={task.status} />
             {section && <SectionBadge section={section} />}
+            {goal && <GoalTag goal={goal} inherited={task.goal_id == null} />}
             {task.deadline && (
               <span className={`inline-flex items-center gap-1 text-xs font-medium tabular-nums ${overdue ? 'text-red-700 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
                 {overdue && (
